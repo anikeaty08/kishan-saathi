@@ -1,7 +1,10 @@
 """Amazon Bedrock Converse adapter with structured outputs and bounded tools."""
 
+import asyncio
 import json
 import logging
+from collections.abc import AsyncIterator
+from contextlib import suppress
 from dataclasses import dataclass
 from time import monotonic
 from typing import Any, TypeVar
@@ -25,6 +28,7 @@ from app.integrations.llm.provider import (
     LLMProvider,
     LLMRequest,
     LLMResult,
+    LLMStreamResult,
     LLMTool,
     MemoryExtraction,
     MemoryExtractionRequest,
@@ -294,6 +298,43 @@ class BedrockConverseProvider(LLMProvider):
             model=model,
             policy_reviewed=True,
         )
+
+    async def respond_stream(
+        self, request: LLMRequest, *, model: str
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Expose the streaming contract only after the typed reply passes safety review.
+
+        Bedrock structured output and the second safety pass complete before farmer-visible
+        text is released. This preserves the streaming API without leaking an unvalidated
+        partial diagnosis or treatment instruction.
+        """
+
+        task = asyncio.create_task(self.respond(request, model=model))
+        try:
+            while True:
+                try:
+                    result = await asyncio.wait_for(asyncio.shield(task), timeout=15)
+                    break
+                except TimeoutError:
+                    yield {"event": "status", "status": "Still working..."}
+        except ApplicationError as exc:
+            yield {"event": "error", "error_code": exc.code}
+            return
+        finally:
+            if not task.done():
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+        yield {"event": "token", "data": result.reply.short_answer}
+        yield {
+            "event": "done",
+            "result": LLMStreamResult(
+                reply=result.reply,
+                provider_response_id=result.provider_response_id,
+                model=result.model,
+                policy_reviewed=result.policy_reviewed,
+            ).model_dump(mode="json"),
+        }
 
     async def extract_memories(
         self, request: MemoryExtractionRequest, *, model: str

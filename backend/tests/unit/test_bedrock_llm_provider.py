@@ -72,6 +72,40 @@ async def test_provider_uses_structured_output_and_safety_review() -> None:
 
 
 @pytest.mark.asyncio
+async def test_provider_stream_releases_text_only_with_validated_result() -> None:
+    client = FakeBedrockClient(
+        [
+            _core_response({"short_answer": "A validated answer."}),
+            _actions_response(),
+            _response({"unsafe": False, "reason_codes": []}, "safety"),
+        ]
+    )
+    provider = BedrockConverseProvider(
+        Settings(_env_file=None, bedrock_api_key="test"),
+        client=cast(BedrockConverseClient, client),
+    )
+
+    events = [
+        event
+        async for event in provider.respond_stream(
+            LLMRequest(
+                task=LLMTask.ROUTINE_CHAT,
+                instructions="Answer safely.",
+                input_text="Hello",
+                farmer_id=FARMER,
+            ),
+            model="global.anthropic.claude-sonnet-4-6",
+        )
+    ]
+
+    assert events[0] == {"event": "token", "data": "A validated answer."}
+    assert events[1]["event"] == "done"
+    result = events[1]["result"]
+    assert isinstance(result, dict)
+    assert result["policy_reviewed"] is True
+
+
+@pytest.mark.asyncio
 async def test_provider_executes_only_declared_empty_argument_tools() -> None:
     called: list[str] = []
 

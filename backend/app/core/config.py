@@ -40,8 +40,7 @@ class Settings(BaseSettings):
     bedrock_model_id: str = "global.anthropic.claude-sonnet-4-6"
     bedrock_region: str = "ap-south-1"
     # Bedrock can spend several minutes compiling a new structured-output
-    # grammar. Chat work is queued, so allow that cold path while retaining a
-    # strict upper bound.
+    # grammar, so allow that cold path while retaining a strict upper bound.
     bedrock_request_timeout_seconds: float = Field(default=300.0, gt=5, le=600)
     bedrock_max_retries: int = Field(default=2, ge=0, le=5)
     leaf_inference_backend: Literal["disabled"] = "disabled"
@@ -63,19 +62,11 @@ class Settings(BaseSettings):
     memory_capture_interval_seconds: float = Field(default=30.0, ge=1, le=3600)
     memory_capture_batch_size: int = Field(default=20, ge=1, le=100)
     memory_capture_max_attempts: int = Field(default=10, ge=1, le=100)
-    chat_turn_interval_seconds: float = Field(default=0.5, ge=0.1, le=30)
-    chat_turn_batch_size: int = Field(default=10, ge=1, le=50)
-    chat_turn_max_attempts: int = Field(default=3, ge=1, le=10)
-    chat_turn_lease_seconds: int = Field(default=840, ge=30, le=900)
-    chat_turn_processing_timeout_seconds: int = Field(default=780, ge=10, le=840)
-    chat_turn_backoff_base_seconds: int = Field(default=2, ge=1, le=60)
-    chat_turn_backoff_max_seconds: int = Field(default=30, ge=1, le=300)
-    chat_max_pending_turns: int = Field(default=20, ge=1, le=100)
-
     openweather_api_key: str = ""
     openweather_base_url: str = "https://api.openweathermap.org/data/2.5"
     open_meteo_base_url: str = "https://api.open-meteo.com/v1"
     open_meteo_geocoding_base_url: str = "https://geocoding-api.open-meteo.com/v1"
+    nominatim_geocoding_base_url: str = "https://nominatim.openstreetmap.org"
     weather_cache_seconds: int = Field(default=3600, ge=300, le=21600)
     weather_max_stale_seconds: int = Field(default=21600, ge=3600, le=86400)
 
@@ -132,9 +123,7 @@ class Settings(BaseSettings):
         return normalized
 
     @model_validator(mode="after")
-    def validate_chat_turn_timing(self) -> "Settings":
-        if self.chat_turn_processing_timeout_seconds >= self.chat_turn_lease_seconds:
-            raise ValueError("CHAT_TURN_TIMEOUT_MUST_BE_SHORTER_THAN_LEASE")
+    def validate_settings(self) -> "Settings":
         if not self.cognito_region and self.cognito_user_pool_id:
             self.cognito_region = self.cognito_user_pool_id.partition("_")[0]
         if self.cognito_user_pool_id and not self.cognito_region:

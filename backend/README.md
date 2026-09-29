@@ -54,6 +54,13 @@ See [.env.example](.env.example) for every setting and safe defaults. Never comm
 
 ### Supabase PostgreSQL
 
+Chat sends execute directly on the request path. The mobile client uses
+`POST /api/v1/chats/{chat_id}/messages/stream` and renders NDJSON token events
+as they arrive; `POST /api/v1/chats/{chat_id}/messages` remains the direct JSON
+contract for non-streaming clients. There is no chat worker, polling contract,
+or queue fallback. Completed sends are persisted atomically, and the same
+idempotency key replays the stored result without duplicating messages.
+
 Render does not provide IPv6 database egress, so use the Supabase shared **session pooler** URL on
 port `5432`, append `sslmode=require`, and store it as Render's `DATABASE_URL` secret. Settings
 normalize Supabase's `postgres://` or `postgresql://` scheme to SQLAlchemy's asyncpg dialect and
@@ -68,6 +75,10 @@ DATABASE_URL='postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER:5432/pos
 
 The mobile app must not connect to these tables with the database password. Keep Supabase Data
 API access denied unless explicit RLS policies are designed and tested later.
+
+The authenticated smoke scripts accept credentials only through environment variables and never
+print tokens or chat content. Voice-specific checks remain unavailable until an approved speech
+provider is configured.
 
 ### Amazon Cognito
 
@@ -93,10 +104,11 @@ durable cleanup worker can retry safely.
 ## Chat lifecycle
 
 Chats are owned by one authenticated farmer and may be general, farm, plot, or scan scoped.
-`POST /api/v1/chats/{chat_id}/messages` queues an ordered durable turn and returns `202`. Clients
-poll the turn endpoint. The worker stores both the user message and the structured assistant
-reply, preserves history, prevents duplicate paid calls with an idempotency key, and enforces
-ownership on list, read, update, retry, and delete operations.
+`POST /api/v1/chats/{chat_id}/messages` returns a direct JSON result, while the `/messages/stream`
+variant returns NDJSON events. Bedrock output is released only after structured validation and the
+second safety review complete. Both paths persist the farmer message and assistant reply atomically,
+preserve history, prevent duplicate paid calls with an idempotency key, and enforce ownership on
+list, read, update, and delete operations.
 
 ## Verification
 

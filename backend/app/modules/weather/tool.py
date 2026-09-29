@@ -1,4 +1,4 @@
-"""Transaction-isolated, backend-owned plot forecast tool."""
+"""Transaction-isolated, backend-owned plot weather tools."""
 
 from uuid import UUID
 

@@ -6,44 +6,22 @@ This document is the full system design and build plan.
 
 ## Contents
 
-1. [Tech stack](#1-tech-stack)
-2. [Farmer user flow](#2-farmer-user-flow)
-3. [System architecture](#3-system-architecture)
-4. [Agent and tool orchestration](#4-agent-and-tool-orchestration)
-5. [Crop and leaf vision pipeline](#5-crop-and-leaf-vision-pipeline)
-6. [Memory architecture (Mem0)](#6-memory-architecture-mem0)
-7. [Voice and two-way calling](#7-voice-and-two-way-calling)
-8. [Data model and storage](#8-data-model-and-storage)
-9. [Deployment and infrastructure](#9-deployment-and-infrastructure)
-10. [End-to-end sequence: leaf diagnosis](#10-end-to-end-sequence-leaf-diagnosis)
+1. [Farmer user flow](#1-farmer-user-flow)
+2. [System architecture](#2-system-architecture)
+3. [Agent and tool orchestration](#3-agent-and-tool-orchestration)
+4. [Crop and leaf vision pipeline](#4-crop-and-leaf-vision-pipeline)
+5. [Memory architecture (Mem0)](#5-memory-architecture-mem0)
+6. [Voice and two-way calling](#6-voice-and-two-way-calling)
+7. [Data model and storage](#7-data-model-and-storage)
+8. [Deployment and infrastructure](#8-deployment-and-infrastructure)
+9. [End-to-end sequence: leaf diagnosis](#9-end-to-end-sequence-leaf-diagnosis)
+10. [Tech stack](#10-tech-stack)
 11. [Privacy and security](#11-privacy-and-security)
 12. [Build plan](#12-build-plan)
-13. [Diagram files](#13-diagram-files)
 
 ---
 
-## 1. Tech stack
-
-![Tech stack](docs/diagrams/10-tech-stack.png)
-
-| Layer | Technology | Role |
-|---|---|---|
-| Mobile app | Flutter | Android app for text, photo and voice |
-| Sign-in | AWS Cognito | Sign-up, login, JWT tokens |
-| Backend API | FastAPI (Python) | REST routes, auth guard, uploads, voice webhook |
-| Agent | Saathi Agent + LLM API | Plans, calls tools, writes the reply |
-| Vision models | Leaf disease neural network, defect image comparison model | Disease diagnosis and defect matching |
-| Voice and calls | ElevenLabs | Speech-to-text, text-to-speech, inbound and outbound calls |
-| Memory | Mem0 | Global farmer memory and per-crop memory |
-| Web search | Tavily | Fresh farming information |
-| Weather | Weather API | Live conditions and forecast |
-| Database | Supabase PostgreSQL + Alembic | Records and schema migrations |
-| Images | Cloudinary | Private leaf photos |
-| Deploy | Docker + Render | One container, auto-deploy |
-
----
-
-## 2. Farmer user flow
+## 1. Farmer user flow
 
 ![Farmer user flow](docs/diagrams/01-farmer-user-flow.png)
 
@@ -59,19 +37,19 @@ Saathi can also start the conversation: an outbound call for a rain alert or a t
 
 ---
 
-## 3. System architecture
+## 2. System architecture
 
 ![System architecture](docs/diagrams/02-system-architecture.png)
 
 - **Clients.** The Flutter app (text, photo, voice) and a normal phone call.
 - **Managed identity and voice.** AWS Cognito issues JWTs; ElevenLabs runs the voice agent (speech-to-text, text-to-speech, calls).
 - **Backend (Docker on Render).** FastAPI checks each token against Cognito's JWKS, then hands chat, diagnosis and voice turns to the Saathi Agent. The agent works through a tool and data layer that wraps both neural networks.
-- **External APIs.** The LLM API for reasoning and language, the Weather API, and Tavily web search.
+- **External APIs.** Claude on Amazon Bedrock, called through the Anthropic SDK and authenticated with AWS IAM, for reasoning and language; the OpenWeather API; and Tavily web search.
 - **Data layer.** Mem0 memory, Supabase PostgreSQL (schema managed by Alembic), and Cloudinary for private leaf images. All data is scoped per farmer.
 
 ---
 
-## 4. Agent and tool orchestration
+## 3. Agent and tool orchestration
 
 ![Agent and tool orchestration](docs/diagrams/03-agent-tool-orchestration.png)
 
@@ -81,7 +59,7 @@ The Saathi Agent is the orchestrator. The neural networks and APIs are tools it 
 
 **The loop.**
 1. Recall memory from Mem0 (farmer + this crop).
-2. Plan with the LLM: which tools does this question need?
+2. Plan with Claude on Bedrock: which tools does this question need?
 3. Call those tools, in parallel where possible.
 4. Read the results. If there is not enough to answer, plan again.
 5. Compose the answer in simple words, in the farmer's language, with a safety check.
@@ -93,17 +71,17 @@ The Saathi Agent is the orchestrator. The neural networks and APIs are tools it 
 |---|---|
 | `diagnose_leaf` | Leaf disease neural network |
 | `compare_defect` | Defect image comparison model |
-| `live_weather` | Weather API (now) |
-| `forecast` | Weather API (next 7 days) |
+| `live_weather` | OpenWeather API (now) |
+| `forecast` | OpenWeather API (next 7 days) |
 | `web_search` | Tavily |
 | `memory` search / add | Mem0 |
 | `crop_profile` | Supabase (plot, crop, history) |
 
-A photo question needs the vision models; a sowing question needs weather and memory. The LLM picks only what the question needs.
+A photo question needs the vision models; a sowing question needs weather and memory. Claude picks only what the question needs, using tool calling through the Anthropic SDK.
 
 ---
 
-## 5. Crop and leaf vision pipeline
+## 4. Crop and leaf vision pipeline
 
 ![Crop and leaf vision pipeline](docs/diagrams/04-leaf-ml-pipeline.png)
 
@@ -118,7 +96,7 @@ A photo question needs the vision models; a sowing question needs weather and me
 
 ---
 
-## 6. Memory architecture (Mem0)
+## 5. Memory architecture (Mem0)
 
 ![Mem0 memory architecture](docs/diagrams/05-mem0-memory.png)
 
@@ -129,13 +107,13 @@ There are two memory scopes:
 | Global farmer memory | `user_id` | Prefers Hindi voice replies; farms 2 acres with drip irrigation |
 | Crop memory | `user_id` + `crop_id` | Tomato sown mid-June; early blight found in August; copper spray, improving |
 
-- **Write path (after each turn).** An LLM-based extractor keeps lasting facts, drops chit-chat, and routes each fact to the right scope.
+- **Write path (after each turn).** A Claude-based extractor keeps lasting facts, drops chit-chat, and routes each fact to the right scope.
 - **Read path (before answering).** Both scopes are searched, the top memories are ranked and merged, and they are added to the agent's context.
 - **Mem0 vs Supabase.** Mem0 holds short facts the agent recalls by meaning. Supabase holds the full record: chats, diagnoses, crops, plots.
 
 ---
 
-## 7. Voice and two-way calling
+## 6. Voice and two-way calling
 
 ![Voice and two-way calling](docs/diagrams/06-voice-two-way-calling.png)
 
@@ -155,11 +133,11 @@ ElevenLabs handles speech and calls. The thinking is done by the same Saathi Age
 
 ---
 
-## 8. Data model and storage
+## 7. Data model and storage
 
 ![Data model and storage](docs/diagrams/07-data-model.png)
 
-Proposed Supabase schema, managed with Alembic migrations:
+Supabase schema, managed with Alembic migrations:
 
 | Table | Key columns |
 |---|---|
@@ -180,7 +158,7 @@ Around the database:
 
 ---
 
-## 9. Deployment and infrastructure
+## 8. Deployment and infrastructure
 
 ![Deployment and infrastructure](docs/diagrams/08-deployment.png)
 
@@ -188,13 +166,13 @@ Around the database:
 - Render builds the Dockerfile into a container image.
 - The pre-deploy command runs `alembic upgrade head` to migrate Supabase.
 - The web service runs one container: uvicorn + FastAPI, the Saathi Agent, and the weights for the leaf disease model and the comparison model.
-- Secrets (Cognito pool, API keys, database URL) are injected as environment variables at start.
+- Secrets are injected as environment variables at start: the Cognito pool, the AWS IAM credentials used for Bedrock, the other API keys, and the database URL.
 - The Flutter app talks to the service over HTTPS at the Render URL. ElevenLabs calls back into the voice webhook on the same service.
-- Everything else is a managed service: AWS Cognito, ElevenLabs, LLM API, Weather API, Tavily, Mem0, Cloudinary, Supabase PostgreSQL.
+- Everything else is a managed service: AWS Cognito, ElevenLabs, Amazon Bedrock (Claude), OpenWeather, Tavily, Mem0, Cloudinary, Supabase PostgreSQL.
 
 ---
 
-## 10. End-to-end sequence: leaf diagnosis
+## 9. End-to-end sequence: leaf diagnosis
 
 ![Leaf diagnosis sequence](docs/diagrams/09-leaf-diagnosis-sequence.png)
 
@@ -206,19 +184,44 @@ Around the database:
 6. The agent recalls farmer and crop facts from Mem0.
 7. The agent calls `diagnose_leaf`.
 8. The leaf model fetches the image from Cloudinary through a signed URL and returns a disease and confidence.
-9. The agent asks the Weather API for the forecast (for example, rain in the next 48 hours).
-10. The LLM writes the advice in the farmer's language, and the agent adds a new memory.
+9. The agent asks OpenWeather for the forecast (for example, rain in the next 48 hours).
+10. Claude on Bedrock writes the advice in the farmer's language, and the agent adds a new memory.
 11. The agent saves the diagnosis and message to Supabase.
 12. FastAPI returns the advice (text + audio), and the app shows it and speaks it.
+
+---
+
+## 10. Tech stack
+
+![Tech stack](docs/diagrams/10-tech-stack.png)
+
+| Layer | Technology | Role |
+|---|---|---|
+| Mobile app | Flutter | Android app for text, photo and voice |
+| Sign-in | AWS Cognito | Sign-up, login, JWT tokens |
+| Backend API | FastAPI (Python) | REST routes, auth guard, uploads, voice webhook |
+| Agent | Saathi Agent | Plans, calls tools, writes the reply |
+| LLM | Claude via the Anthropic SDK | Reasoning, tool use, replies in the farmer's language |
+| Model hosting | Amazon Bedrock | Runs Claude for the agent |
+| Bedrock auth | AWS IAM | Signs every Bedrock request; credentials stay on the server |
+| Vision models | Leaf disease neural network, defect image comparison model | Disease diagnosis and defect matching |
+| Voice and calls | ElevenLabs | Speech-to-text, text-to-speech, inbound and outbound calls |
+| Memory | Mem0 | Global farmer memory and per-crop memory |
+| Web search | Tavily | Fresh farming information |
+| Weather | OpenWeather API | Live conditions and forecast |
+| Database | Supabase PostgreSQL + Alembic | Records and schema migrations |
+| Images | Cloudinary | Private leaf photos |
+| Deploy | Docker + Render | One container, auto-deploy |
 
 ---
 
 ## 11. Privacy and security
 
 - **Authentication.** Every API call carries a Cognito JWT, which FastAPI verifies against Cognito's JWKS before doing any work.
+- **Bedrock access.** Calls to Claude on Amazon Bedrock are signed with AWS IAM credentials that live only in the backend's environment, never in the mobile app.
 - **Per-farmer isolation.** Every database row, memory and image is scoped by `user_id`. One farmer's data or memories are never returned for another farmer.
 - **Private images.** Leaf photos are private Cloudinary assets, read only through short-lived signed URLs. Postgres stores ids, not images.
-- **Secrets.** API keys and database credentials live in Render environment variables, never in the app or the repository.
+- **Secrets.** API keys, IAM credentials and database credentials live in Render environment variables, never in the app or the repository.
 - **Safe advice.** The agent's compose step includes a safety check, and low-confidence diagnoses ask for a better photo instead of guessing.
 
 ---
@@ -238,8 +241,8 @@ Around the database:
 - Confidence gate and the `leaf_images` / `diagnoses` tables.
 
 **Phase 3: Saathi Agent**
-- Agent loop with LLM planning and parallel tool calls.
-- Tools: weather (live + forecast), Tavily search, crop profile.
+- Agent loop on Claude through the Anthropic SDK, hosted on Amazon Bedrock with AWS IAM auth.
+- Tools: OpenWeather (live + forecast), Tavily search, crop profile.
 - Mem0 global and per-crop memory, with read and write paths.
 - Conversations and messages, with replies in the farmer's language.
 
@@ -253,22 +256,3 @@ Around the database:
 - Privacy review of per-farmer scoping across database, Mem0 and Cloudinary.
 - Model evaluation, versioning and confidence tuning.
 - Monitoring and logging on Render.
-
----
-
-## 13. Diagram files
-
-Every diagram is drawn in [Excalidraw](https://excalidraw.com). Open a `.excalidraw` file there to edit it.
-
-| # | Diagram | PNG | Editable source |
-|---|---|---|---|
-| 01 | Farmer user flow | [PNG](docs/diagrams/01-farmer-user-flow.png) | [.excalidraw](docs/diagrams/excalidraw/01-farmer-user-flow.excalidraw) |
-| 02 | System architecture | [PNG](docs/diagrams/02-system-architecture.png) | [.excalidraw](docs/diagrams/excalidraw/02-system-architecture.excalidraw) |
-| 03 | Agent and tool orchestration | [PNG](docs/diagrams/03-agent-tool-orchestration.png) | [.excalidraw](docs/diagrams/excalidraw/03-agent-tool-orchestration.excalidraw) |
-| 04 | Crop and leaf vision pipeline | [PNG](docs/diagrams/04-leaf-ml-pipeline.png) | [.excalidraw](docs/diagrams/excalidraw/04-leaf-ml-pipeline.excalidraw) |
-| 05 | Mem0 memory architecture | [PNG](docs/diagrams/05-mem0-memory.png) | [.excalidraw](docs/diagrams/excalidraw/05-mem0-memory.excalidraw) |
-| 06 | Voice and two-way calling | [PNG](docs/diagrams/06-voice-two-way-calling.png) | [.excalidraw](docs/diagrams/excalidraw/06-voice-two-way-calling.excalidraw) |
-| 07 | Data model and storage | [PNG](docs/diagrams/07-data-model.png) | [.excalidraw](docs/diagrams/excalidraw/07-data-model.excalidraw) |
-| 08 | Deployment and infrastructure | [PNG](docs/diagrams/08-deployment.png) | [.excalidraw](docs/diagrams/excalidraw/08-deployment.excalidraw) |
-| 09 | Leaf diagnosis sequence | [PNG](docs/diagrams/09-leaf-diagnosis-sequence.png) | [.excalidraw](docs/diagrams/excalidraw/09-leaf-diagnosis-sequence.excalidraw) |
-| 10 | Tech stack | [PNG](docs/diagrams/10-tech-stack.png) | [.excalidraw](docs/diagrams/excalidraw/10-tech-stack.excalidraw) |

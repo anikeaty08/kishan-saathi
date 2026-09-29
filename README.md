@@ -1,342 +1,274 @@
-<div align="center">
-  <img src="mobile/assets/branding/app_icon.png" alt="Kishan Saathi logo" width="96" />
-  <h1>Kishan Saathi</h1>
-  <p><strong>A secure, multilingual farmer-assistance platform for farm records, weather, image-led crop workflows, reminders, and context-aware AI guidance.</strong></p>
-  <p>
-    <a href="#quick-start">Quick start</a> ·
-    <a href="#architecture">Architecture</a> ·
-    <a href="#api-overview">API</a> ·
-    <a href="#deployment">Deployment</a> ·
-    <a href="#verification">Verification</a>
-  </p>
-</div>
-
-## Overview
-
-Kishan Saathi combines a Flutter mobile client with a modular FastAPI backend. Farmers can manage
-farms, plots, crop cycles, activities, images, reminders, weather, scoped conversations, and
-privacy-controlled records through one authenticated application.
-
-The system is designed around explicit ownership boundaries and replaceable provider adapters.
-Amazon Cognito manages accounts, Supabase PostgreSQL is the durable system of record, Amazon
-Bedrock powers structured assistant responses, Cloudinary stores private media, Mem0 indexes
-canonical memories, and weather data comes from OpenWeather and Open-Meteo.
-
-> [!IMPORTANT]
-> Leaf-disease classification and voice transcription/synthesis intentionally fail closed until
-> evaluated providers are supplied. The application does not substitute a general-purpose LLM for
-> a trained plant-disease classifier or invent chemical treatment instructions.
-
-## Product capabilities
-
-| Area | Capabilities |
-| --- | --- |
-| Authentication | Email sign-up, confirmation, sign-in, refresh, password reset, Cognito JWT validation, and secure token storage |
-| Farm management | Multiple farms, plots, crop cycles, crop stages, activities, photos, deletion-impact previews, and chronological history |
-| Leaf workflows | Camera/gallery capture, multi-image cases, optional plant context, plot linking, quality metadata, retakes, feedback, progression comparison, and consented reports |
-| Saathi chat | General, farm, plot, and diagnosis scopes; structured Bedrock replies; NDJSON streaming; history; archive/delete; idempotent sends; and safe tool use |
-| Memory | PostgreSQL-anchored canonical memories with scoped Mem0 indexing, review, retry, and deletion controls |
-| Reminders | Assistant proposals, farmer approval/rejection, reminder actions, and immutable event history |
-| Weather and location | Device-location current conditions, plot weather, seven-day forecasts, geocoding, caching, and stale-data handling |
-| Privacy and media | Owner-scoped Cloudinary objects, signed downloads, durable cleanup jobs, report revocation, and cross-user access protection |
-| Accessibility and language | Adaptive phone/tablet layouts, large-text support, RTL handling, and bundled English plus all 22 Eighth Schedule languages |
-
-## Architecture
-
-```mermaid
-flowchart LR
-    Mobile[Flutter mobile app] -->|HTTPS + Cognito access token| API[FastAPI API]
-    API --> Cognito[Amazon Cognito]
-    API --> DB[(Supabase PostgreSQL)]
-    API --> Bedrock[Amazon Bedrock Converse]
-    API --> Cloudinary[Cloudinary authenticated media]
-    API --> Mem0[Mem0 memory index]
-    API --> Weather[OpenWeather / Open-Meteo]
-    API --> Geo[Nominatim / Open-Meteo geocoding]
-
-    subgraph Backend workers
-      Cleanup[Object cleanup]
-      Retention[Report retention]
-      Memory[Memory capture]
-    end
-
-    Cleanup --> DB
-    Cleanup --> Cloudinary
-    Retention --> DB
-    Memory --> DB
-    Memory --> Mem0
-```
-
-### Design principles
-
-- **Feature ownership:** backend modules own their routers, schemas, services, repositories, and
-  models; Flutter code follows the same feature-first organization.
-- **Typed provider boundaries:** external services implement narrow interfaces and can be replaced
-  without provider-specific conditionals spreading through product logic.
-- **PostgreSQL as the authority:** Mem0 is an index, Cloudinary is object storage, and provider
-  responses never replace durable application records.
-- **Fail-closed safety:** unavailable classifiers, speech services, unsafe model output, invalid
-  tokens, and cross-owner resource access return controlled application errors.
-- **Operational durability:** idempotency keys, transactional writes, retryable cleanup jobs,
-  structured logs, readiness checks, and Alembic migrations support recovery and deployment.
-
-## Technology stack
-
-| Layer | Technology |
-| --- | --- |
-| Mobile | Flutter, Dart, Provider, GoRouter, secure storage, camera/image picker, geolocation, and Flutter Map |
-| API | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy asyncio, asyncpg, and Uvicorn |
-| Database | PostgreSQL with Alembic migrations; production connection through the Supabase Session Pooler |
-| Authentication | Amazon Cognito public mobile app client and asymmetric JWT verification |
-| AI | Amazon Bedrock Converse with Claude Sonnet 4.6 structured outputs and bounded tool loops |
-| Media | Cloudinary authenticated delivery with signed, short-lived access URLs |
-| Memory | Canonical PostgreSQL records with scoped Mem0 indexing |
-| Weather | OpenWeather current conditions and Open-Meteo forecasts/geocoding |
-| Delivery | Docker and Render; local PostgreSQL through Docker Compose |
-| Quality | Ruff, strict mypy, pytest, Flutter analyzer, and Flutter tests |
-
-## Repository layout
-
-```text
-kishan-saathi/
-├── backend/
-│   ├── app/                  # FastAPI application, modules, providers, and persistence
-│   ├── migrations/           # Alembic schema history
-│   ├── scripts/              # Provider smoke checks and LLM evaluations
-│   ├── tests/                # Unit, integration, and contract tests
-│   ├── docs/                 # Deployment runbook and endpoint verification report
-│   ├── Dockerfile
-│   └── pyproject.toml
-├── mobile/
-│   ├── lib/                  # Flutter app, feature modules, networking, storage, and UI
-│   ├── test/                 # Widget, repository, security, and flow tests
-│   ├── config/               # Non-secret compile-time configuration examples
-│   └── docs/                 # Frontend audit and API coverage
-├── render.yaml               # Render Blueprint for the paid production topology
-├── AGENTS.md                 # Engineering and contribution rules
-└── README.md
-```
-
-## Quick start
-
-### Prerequisites
-
-- Git
-- Python 3.12
-- [`uv`](https://docs.astral.sh/uv/)
-- Docker with Compose for local PostgreSQL
-- Flutter with a Dart SDK compatible with `mobile/pubspec.yaml`
-- Android Studio or Xcode when running the corresponding mobile target
-
-### 1. Start the backend
-
-```bash
-git clone https://github.com/anikeaty08/kishan-saathi.git
-cd kishan-saathi/backend
-
-uv sync --group dev
-cp .env.example .env
-docker compose up -d postgres
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload
-```
-
-The local API is available at `http://127.0.0.1:8000`:
-
-- OpenAPI UI: `http://127.0.0.1:8000/docs`
-- Liveness: `http://127.0.0.1:8000/health/live`
-- Readiness: `http://127.0.0.1:8000/health/ready`
-
-Development can start with the safe defaults in `.env.example`. Provider-backed workflows require
-their own credentials. Never commit a populated `.env` file.
-
-### 2. Run the mobile application
-
-```bash
-cd ../mobile
-flutter pub get
-cp config/dev.example.json config/dev.local.json
-flutter run --dart-define-from-file=config/dev.local.json
-```
-
-Use `http://10.0.2.2:8000` for an Android emulator, `http://127.0.0.1:8000` for
-an iOS simulator, and the development computer's LAN address for a physical device. Non-local and
-production builds must use HTTPS.
-
-The mobile binary receives only public runtime configuration such as `API_BASE_URL`, `AWS_REGION`,
-`APP_ENV`, preview-mode selection, and the map tile URL. Database passwords and provider API keys
-belong exclusively in the backend environment.
-
-## Backend configuration
-
-Copy [`backend/.env.example`](backend/.env.example) to `backend/.env` for local development. The
-following groups are required when `APP_ENV=production`:
-
-| Group | Required variables |
-| --- | --- |
-| Application | `APP_ENV=production`, `DEBUG=false`, `LOG_LEVEL`, `AUTH_RATE_LIMIT_HMAC_KEY` |
-| PostgreSQL | `DATABASE_URL` with TLS; optional pool and connection timeout settings |
-| Cognito | `COGNITO_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` |
-| Bedrock | `BEDROCK_API_KEY`, `BEDROCK_MODEL_ID`, `BEDROCK_REGION` |
-| Cloudinary | `STORAGE_BACKEND=cloudinary`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER` |
-| Weather | `OPENWEATHER_API_KEY`; the configured Open-Meteo endpoints do not require a key |
-| Memory | `MEM0_API_KEY` |
-| Browser clients | `CORS_ALLOWED_ORIGINS` as a JSON array; keep `[]` for native-mobile-only access |
-
-Production validation rejects debug mode, plaintext/local database connections, wildcard CORS,
-missing Cognito/Bedrock/Cloudinary/OpenWeather/Mem0 settings, and short rate-limit HMAC keys.
-
-### Provider requirements
-
-- The Cognito client must be a **public client without a client secret** and must enable password
-  and refresh-token authentication flows.
-- Bedrock and Cognito may intentionally use different AWS regions. The configured model is
-  `global.anthropic.claude-sonnet-4-6` through Bedrock Converse.
-- Cloudinary uses separate cloud-name, API-key, and API-secret values; `CLOUDINARY_URL` is not used
-  by the application.
-- All provider credentials must be stored in local ignored files or deployment secret fields and
-  rotated immediately if disclosed.
-
-## API overview
-
-Product routes use the `/api/v1` prefix. Health endpoints are intentionally unversioned.
-
-| Domain | Primary routes |
-| --- | --- |
-| Health | `/health/live`, `/health/ready` |
-| Authentication | `/api/v1/auth/*` |
-| Farmer profile | `/api/v1/me` |
-| Farm organization | `/api/v1/farms`, `/api/v1/plots`, `/api/v1/crops`, `/api/v1/activities` |
-| Diagnosis cases | `/api/v1/diagnoses/*` |
-| Chat | `/api/v1/chats/*`, including `/messages/stream` for NDJSON events |
-| Memory | `/api/v1/memories/*` and farm/plot-scoped memory routes |
-| Reminders | `/api/v1/reminder-proposals`, `/api/v1/reminders/*` |
-| Weather and location | `/api/v1/weather/*`, `/api/v1/locations/search` |
-| Reports | Diagnosis report creation, revocation, private images, and consented public views |
-| Privacy | `/api/v1/privacy/object-deletions/retry` |
-| Voice | `/api/v1/voice/*`—currently returns a provider-not-configured result |
-
-The generated OpenAPI specification is the source of truth for request and response schemas. See
-[`mobile/docs/API_COVERAGE.md`](mobile/docs/API_COVERAGE.md) for the client-to-backend contract.
-
-## Data, safety, and privacy
-
-- Every farmer-owned record is authorized through the Cognito subject; cross-owner identifiers do
-  not disclose resource existence.
-- Chat sends are atomic and idempotent. Bedrock text is released only after schema validation and
-  a second structured safety review.
-- Diagnosis accepts one or more images and does not require a crop name. Supplied crop context may
-  narrow candidates but never overrides image evidence.
-- Cloudinary assets use authenticated delivery, owner-prefixed opaque public IDs, short-lived
-  signed downloads, and retryable deletion.
-- Cognito tokens are stored in platform secure storage. Backend/provider credentials are never
-  compiled into the mobile application.
-- Exact chemical ingredient, dosage, mixing, frequency, and application instructions remain
-  blocked until an approved authoritative source is integrated.
-
-## Database and migrations
-
-Alembic is the only schema authority. For Supabase, use the shared **Session Pooler** on port
-`5432`, percent-encode reserved password characters, and require TLS:
-
-```text
-postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER:5432/postgres?sslmode=require
-```
-
-Apply and inspect migrations from the backend directory:
-
-```bash
-uv run alembic upgrade head
-uv run alembic current
-```
-
-Do not expose application tables through Supabase's anonymous key. The FastAPI API is the current
-authorization boundary; direct Data API access requires separately designed and tested RLS
-policies.
-
-## Verification
-
-### Backend
-
-```bash
-cd backend
-uv sync --group dev
-uv run ruff check app tests scripts
-uv run mypy app tests scripts
-uv run pytest
-uv run alembic upgrade head --sql
-```
-
-Live provider checks are opt-in because they incur network requests and possible usage charges:
-
-```bash
-uv run python -m scripts.provider_smoke
-uv run python -m scripts.llm_response_eval
-```
-
-### Mobile
-
-```bash
-cd mobile
-flutter analyze
-flutter test
-flutter build apk --release --split-per-abi \
-  --dart-define-from-file=config/dev.local.json
-```
-
-A signed iOS archive must be produced on macOS with Xcode and an authorized signing team.
-
-## Deployment
-
-The supported production topology is Supabase PostgreSQL plus a Docker web service on Render.
-Follow [`backend/docs/DEPLOYMENT.md`](backend/docs/DEPLOYMENT.md) for provider prerequisites,
-migration sequencing, acceptance checks, and rollback guidance.
-
-### Paid Render / Blueprint
-
-The root [`render.yaml`](render.yaml) defines a Singapore service, Docker build, Alembic pre-deploy
-step, `/health/ready` health check, graceful shutdown window, and required secret inputs. Review
-all provider identifiers and supply every `sync: false` value before deploying.
-
-### Render Free for evaluation
-
-Free Render web services do not support pre-deploy commands and sleep after periods of inactivity.
-Run `uv run alembic upgrade head` against Supabase before deployment, create a Docker web service
-with `backend` as its root directory, leave the Docker command empty, and configure
-`/health/ready` as its health-check path. Free compute is appropriate for evaluation, not a
-production availability target.
-
-## Current limitations
-
-- **Leaf classification:** disabled until an evaluated checkpoint, immutable class manifest, and
-  serving contract are supplied. Case creation and image history work; classification returns
-  `LEAF_MODEL_NOT_CONFIGURED`.
-- **Voice:** transcription and synthesis return `VOICE_PROVIDER_NOT_CONFIGURED` until an approved
-  provider is integrated.
-- **Treatment specificity:** exact chemical recommendations remain unavailable without an approved
-  local authoritative source.
-- **Localization review:** catalogs intentionally fall back to English where reviewed agricultural
-  translations are missing; native-speaker review is required before a public launch.
-- **Map tiles:** production mobile configuration must use an approved tile provider rather than the
-  public OpenStreetMap tile endpoint.
-
-## Additional documentation
-
-- [Backend guide](backend/README.md)
-- [Deployment runbook](backend/docs/DEPLOYMENT.md)
-- [Endpoint verification report](backend/docs/ENDPOINT_TEST_REPORT.md)
-- [Mobile guide](mobile/README.md)
-- [Mobile API coverage](mobile/docs/API_COVERAGE.md)
-- [Frontend audit](mobile/docs/FRONTEND_AUDIT.md)
-
-## Contributing
-
-Read [`AGENTS.md`](AGENTS.md) before changing the repository. Contributions must use a focused
-`codex/` branch, keep secrets and generated runtime files out of Git, pass the relevant checks,
-and open a pull request into `main`. Pull-request descriptions must state what changed, how it was
-verified, and any known limitation or deferred work.
-
-## License
-
-This repository does not currently include an open-source license. Contact the repository owner
-before redistributing or reusing the project outside its intended collaboration context.
+# Kishan Saathi
+
+An AI farming companion for farmers. A farmer can type a question, snap a photo of a sick leaf, speak in the app, or simply phone Saathi, and every one of those paths reaches the same Saathi Agent. The agent remembers the farmer and each of their crops, checks the weather, runs the leaf-disease models when there is a photo, searches the web when it needs fresh information, and answers in the farmer's own language as text and voice. Saathi can also call the farmer back, for example before heavy rain or when a treatment follow-up is due.
+
+This document is the full system design and build plan.
+
+## Contents
+
+1. [Tech stack](#1-tech-stack)
+2. [Farmer user flow](#2-farmer-user-flow)
+3. [System architecture](#3-system-architecture)
+4. [Agent and tool orchestration](#4-agent-and-tool-orchestration)
+5. [Crop and leaf vision pipeline](#5-crop-and-leaf-vision-pipeline)
+6. [Memory architecture (Mem0)](#6-memory-architecture-mem0)
+7. [Voice and two-way calling](#7-voice-and-two-way-calling)
+8. [Data model and storage](#8-data-model-and-storage)
+9. [Deployment and infrastructure](#9-deployment-and-infrastructure)
+10. [End-to-end sequence: leaf diagnosis](#10-end-to-end-sequence-leaf-diagnosis)
+11. [Privacy and security](#11-privacy-and-security)
+12. [Build plan](#12-build-plan)
+13. [Diagram files](#13-diagram-files)
+
+---
+
+## 1. Tech stack
+
+![Tech stack](docs/diagrams/10-tech-stack.png)
+
+| Layer | Technology | Role |
+|---|---|---|
+| Mobile app | Flutter | Android app for text, photo and voice |
+| Sign-in | AWS Cognito | Sign-up, login, JWT tokens |
+| Backend API | FastAPI (Python) | REST routes, auth guard, uploads, voice webhook |
+| Agent | Saathi Agent + LLM API | Plans, calls tools, writes the reply |
+| Vision models | Leaf disease neural network, defect image comparison model | Disease diagnosis and defect matching |
+| Voice and calls | ElevenLabs | Speech-to-text, text-to-speech, inbound and outbound calls |
+| Memory | Mem0 | Global farmer memory and per-crop memory |
+| Web search | Tavily | Fresh farming information |
+| Weather | Weather API | Live conditions and forecast |
+| Database | Supabase PostgreSQL + Alembic | Records and schema migrations |
+| Images | Cloudinary | Private leaf photos |
+| Deploy | Docker + Render | One container, auto-deploy |
+
+---
+
+## 2. Farmer user flow
+
+![Farmer user flow](docs/diagrams/01-farmer-user-flow.png)
+
+1. The farmer opens Kishan Saathi and signs in through AWS Cognito (first time: sign up).
+2. They choose the crop or plot the question is about.
+3. They ask in whichever way suits them: type, snap a leaf photo, speak in the app, or call Saathi on the phone.
+4. The Saathi Agent works on it using memory, weather, the vision models and web search.
+5. The reply comes back in the farmer's language, as text and spoken voice.
+6. If the problem is not solved, the farmer asks a follow-up in the same chat, for the same crop.
+7. The advice and any diagnosis are saved to that crop's history, and the farmer acts in the field.
+
+Saathi can also start the conversation: an outbound call for a rain alert or a treatment check-in.
+
+---
+
+## 3. System architecture
+
+![System architecture](docs/diagrams/02-system-architecture.png)
+
+- **Clients.** The Flutter app (text, photo, voice) and a normal phone call.
+- **Managed identity and voice.** AWS Cognito issues JWTs; ElevenLabs runs the voice agent (speech-to-text, text-to-speech, calls).
+- **Backend (Docker on Render).** FastAPI checks each token against Cognito's JWKS, then hands chat, diagnosis and voice turns to the Saathi Agent. The agent works through a tool and data layer that wraps both neural networks.
+- **External APIs.** The LLM API for reasoning and language, the Weather API, and Tavily web search.
+- **Data layer.** Mem0 memory, Supabase PostgreSQL (schema managed by Alembic), and Cloudinary for private leaf images. All data is scoped per farmer.
+
+---
+
+## 4. Agent and tool orchestration
+
+![Agent and tool orchestration](docs/diagrams/03-agent-tool-orchestration.png)
+
+The Saathi Agent is the orchestrator. The neural networks and APIs are tools it chooses to call; there is no fixed pipeline.
+
+**Inputs.** A text message, a leaf photo (as a Cloudinary id), or a voice transcript from ElevenLabs. Each is wrapped into a request context: farmer, crop, language, location.
+
+**The loop.**
+1. Recall memory from Mem0 (farmer + this crop).
+2. Plan with the LLM: which tools does this question need?
+3. Call those tools, in parallel where possible.
+4. Read the results. If there is not enough to answer, plan again.
+5. Compose the answer in simple words, in the farmer's language, with a safety check.
+6. Save new memories and the chat history.
+
+**Tools.**
+
+| Tool | Backed by |
+|---|---|
+| `diagnose_leaf` | Leaf disease neural network |
+| `compare_defect` | Defect image comparison model |
+| `live_weather` | Weather API (now) |
+| `forecast` | Weather API (next 7 days) |
+| `web_search` | Tavily |
+| `memory` search / add | Mem0 |
+| `crop_profile` | Supabase (plot, crop, history) |
+
+A photo question needs the vision models; a sowing question needs weather and memory. The LLM picks only what the question needs.
+
+---
+
+## 5. Crop and leaf vision pipeline
+
+![Crop and leaf vision pipeline](docs/diagrams/04-leaf-ml-pipeline.png)
+
+1. The farmer snaps a leaf; the app compresses it and uploads it to Cloudinary as a private asset.
+2. FastAPI fetches the image through a signed URL and preprocesses it (resize, normalise).
+3. Two specialised models run:
+   - **Leaf disease neural network:** disease class + confidence (top-3).
+   - **Defect comparison model:** similarity to reference defect images and to earlier photos of the same crop, so progress can be tracked.
+4. The results are combined into a label, severity and confidence.
+5. **Confidence gate.** If confidence is high enough, the diagnosis goes to the Saathi Agent, which adds weather and crop memory to produce treatment advice. If not, Saathi asks for a clearer photo or checks Tavily for similar cases.
+6. Every diagnosis is stored in the `diagnoses` table with the image, label, score and model version.
+
+---
+
+## 6. Memory architecture (Mem0)
+
+![Mem0 memory architecture](docs/diagrams/05-mem0-memory.png)
+
+There are two memory scopes:
+
+| Scope | Key | Examples |
+|---|---|---|
+| Global farmer memory | `user_id` | Prefers Hindi voice replies; farms 2 acres with drip irrigation |
+| Crop memory | `user_id` + `crop_id` | Tomato sown mid-June; early blight found in August; copper spray, improving |
+
+- **Write path (after each turn).** An LLM-based extractor keeps lasting facts, drops chit-chat, and routes each fact to the right scope.
+- **Read path (before answering).** Both scopes are searched, the top memories are ranked and merged, and they are added to the agent's context.
+- **Mem0 vs Supabase.** Mem0 holds short facts the agent recalls by meaning. Supabase holds the full record: chats, diagnoses, crops, plots.
+
+---
+
+## 7. Voice and two-way calling
+
+![Voice and two-way calling](docs/diagrams/06-voice-two-way-calling.png)
+
+ElevenLabs handles speech and calls. The thinking is done by the same Saathi Agent used for text chat.
+
+**A. Inbound (the farmer speaks, in the app or on a phone call).**
+1. ElevenLabs converts the farmer's audio to text and detects the end of each turn.
+2. The transcript goes to the FastAPI voice webhook, which passes the question plus farmer and crop ids to the Saathi Agent.
+3. The agent uses its tools and memory, then returns reply text.
+4. ElevenLabs speaks the reply in the farmer's language.
+5. The call log and transcript are saved to Supabase.
+
+**B. Outbound (Saathi calls the farmer).**
+1. A trigger fires, for example a heavy-rain forecast or a treatment follow-up that is due.
+2. FastAPI starts an outbound call through ElevenLabs, with context.
+3. The farmer's phone rings. Once they pick up, the call runs the same inbound loop.
+
+---
+
+## 8. Data model and storage
+
+![Data model and storage](docs/diagrams/07-data-model.png)
+
+Proposed Supabase schema, managed with Alembic migrations:
+
+| Table | Key columns |
+|---|---|
+| `users` | `id`, `cognito_sub` (unique), `name`, `phone`, `language`, `village / location` |
+| `plots` | `id`, `user_id`, `name`, `lat, lng`, `area_acres` |
+| `crops` | `id`, `plot_id`, `crop_type`, `variety`, `sowing_date`, `growth_stage` |
+| `leaf_images` | `id`, `crop_id`, `cloudinary_public_id`, `captured_at` |
+| `diagnoses` | `id`, `image_id`, `disease`, `confidence`, `model_version`, `advice` |
+| `conversations` | `id`, `user_id`, `crop_id` (optional), `channel` (text / voice / call), `started_at` |
+| `messages` | `id`, `conversation_id`, `role` (farmer / saathi), `content`, `created_at` |
+
+Relationships: a user has many plots, a plot has many crops, a crop has many leaf images, and an image has many diagnoses. A user has many conversations; a conversation can be about one crop and has many messages.
+
+Around the database:
+- **AWS Cognito** owns identity; `users.cognito_sub` links to it.
+- **Cloudinary** stores the actual image files. Postgres keeps only the private `public_id`.
+- **Mem0** stores memories tagged with `user_id` and `crop_id`.
+
+---
+
+## 9. Deployment and infrastructure
+
+![Deployment and infrastructure](docs/diagrams/08-deployment.png)
+
+- A push to the Git repository auto-deploys on Render.
+- Render builds the Dockerfile into a container image.
+- The pre-deploy command runs `alembic upgrade head` to migrate Supabase.
+- The web service runs one container: uvicorn + FastAPI, the Saathi Agent, and the weights for the leaf disease model and the comparison model.
+- Secrets (Cognito pool, API keys, database URL) are injected as environment variables at start.
+- The Flutter app talks to the service over HTTPS at the Render URL. ElevenLabs calls back into the voice webhook on the same service.
+- Everything else is a managed service: AWS Cognito, ElevenLabs, LLM API, Weather API, Tavily, Mem0, Cloudinary, Supabase PostgreSQL.
+
+---
+
+## 10. End-to-end sequence: leaf diagnosis
+
+![Leaf diagnosis sequence](docs/diagrams/09-leaf-diagnosis-sequence.png)
+
+1. The farmer snaps a leaf and asks a question.
+2. The app gets or refreshes its JWT from Cognito.
+3. The app uploads the photo privately to Cloudinary and receives a `public_id`.
+4. The app calls `POST /diagnose` with the `public_id`, `crop_id` and JWT. FastAPI verifies the token.
+5. FastAPI runs the Saathi Agent for this farmer, crop and image.
+6. The agent recalls farmer and crop facts from Mem0.
+7. The agent calls `diagnose_leaf`.
+8. The leaf model fetches the image from Cloudinary through a signed URL and returns a disease and confidence.
+9. The agent asks the Weather API for the forecast (for example, rain in the next 48 hours).
+10. The LLM writes the advice in the farmer's language, and the agent adds a new memory.
+11. The agent saves the diagnosis and message to Supabase.
+12. FastAPI returns the advice (text + audio), and the app shows it and speaks it.
+
+---
+
+## 11. Privacy and security
+
+- **Authentication.** Every API call carries a Cognito JWT, which FastAPI verifies against Cognito's JWKS before doing any work.
+- **Per-farmer isolation.** Every database row, memory and image is scoped by `user_id`. One farmer's data or memories are never returned for another farmer.
+- **Private images.** Leaf photos are private Cloudinary assets, read only through short-lived signed URLs. Postgres stores ids, not images.
+- **Secrets.** API keys and database credentials live in Render environment variables, never in the app or the repository.
+- **Safe advice.** The agent's compose step includes a safety check, and low-confidence diagnoses ask for a better photo instead of guessing.
+
+---
+
+## 12. Build plan
+
+**Phase 1: Foundation**
+- Flutter app shell with Cognito sign-up and login.
+- FastAPI service with the JWT auth guard.
+- Supabase schema with Alembic migrations (users, plots, crops).
+- Docker image and Render deploy with the pre-deploy migration.
+
+**Phase 2: Leaf diagnosis**
+- Private photo upload to Cloudinary from the app.
+- Preprocessing plus the leaf disease neural network.
+- Defect image comparison model against reference and earlier photos.
+- Confidence gate and the `leaf_images` / `diagnoses` tables.
+
+**Phase 3: Saathi Agent**
+- Agent loop with LLM planning and parallel tool calls.
+- Tools: weather (live + forecast), Tavily search, crop profile.
+- Mem0 global and per-crop memory, with read and write paths.
+- Conversations and messages, with replies in the farmer's language.
+
+**Phase 4: Voice and calling**
+- ElevenLabs voice agent for in-app voice.
+- Inbound phone calls through the FastAPI voice webhook.
+- Outbound calls for rain alerts and treatment follow-ups.
+- Call logs and transcripts in Supabase.
+
+**Phase 5: Hardening**
+- Privacy review of per-farmer scoping across database, Mem0 and Cloudinary.
+- Model evaluation, versioning and confidence tuning.
+- Monitoring and logging on Render.
+
+---
+
+## 13. Diagram files
+
+Every diagram is drawn in [Excalidraw](https://excalidraw.com). Open a `.excalidraw` file there to edit it.
+
+| # | Diagram | PNG | Editable source |
+|---|---|---|---|
+| 01 | Farmer user flow | [PNG](docs/diagrams/01-farmer-user-flow.png) | [.excalidraw](docs/diagrams/excalidraw/01-farmer-user-flow.excalidraw) |
+| 02 | System architecture | [PNG](docs/diagrams/02-system-architecture.png) | [.excalidraw](docs/diagrams/excalidraw/02-system-architecture.excalidraw) |
+| 03 | Agent and tool orchestration | [PNG](docs/diagrams/03-agent-tool-orchestration.png) | [.excalidraw](docs/diagrams/excalidraw/03-agent-tool-orchestration.excalidraw) |
+| 04 | Crop and leaf vision pipeline | [PNG](docs/diagrams/04-leaf-ml-pipeline.png) | [.excalidraw](docs/diagrams/excalidraw/04-leaf-ml-pipeline.excalidraw) |
+| 05 | Mem0 memory architecture | [PNG](docs/diagrams/05-mem0-memory.png) | [.excalidraw](docs/diagrams/excalidraw/05-mem0-memory.excalidraw) |
+| 06 | Voice and two-way calling | [PNG](docs/diagrams/06-voice-two-way-calling.png) | [.excalidraw](docs/diagrams/excalidraw/06-voice-two-way-calling.excalidraw) |
+| 07 | Data model and storage | [PNG](docs/diagrams/07-data-model.png) | [.excalidraw](docs/diagrams/excalidraw/07-data-model.excalidraw) |
+| 08 | Deployment and infrastructure | [PNG](docs/diagrams/08-deployment.png) | [.excalidraw](docs/diagrams/excalidraw/08-deployment.excalidraw) |
+| 09 | Leaf diagnosis sequence | [PNG](docs/diagrams/09-leaf-diagnosis-sequence.png) | [.excalidraw](docs/diagrams/excalidraw/09-leaf-diagnosis-sequence.excalidraw) |
+| 10 | Tech stack | [PNG](docs/diagrams/10-tech-stack.png) | [.excalidraw](docs/diagrams/excalidraw/10-tech-stack.excalidraw) |

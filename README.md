@@ -44,7 +44,7 @@ Saathi can also start the conversation: an outbound call for a rain alert or a t
 - **Clients.** The Flutter app (text, photo, voice). In-app voice is live today; Saathi calling a farmer, or a farmer phoning Saathi on an ordinary number, needs a telephony number this project does not yet have (see section 6).
 - **Managed identity and voice.** AWS Cognito issues JWTs; ElevenLabs provides speech-to-text and low-latency streaming text-to-speech for the in-app voice turn.
 - **Backend (Docker on AWS App Runner).** FastAPI checks each token against Cognito's JWKS, then hands chat, diagnosis and voice turns to the Saathi Agent. The agent works through a tool and data layer that wraps Claude's vision capability for both leaf diagnosis and defect comparison.
-- **External APIs.** Claude on Amazon Bedrock, called through the Converse API and authenticated with AWS IAM (SigV4, no stored key), for reasoning, language, and vision; OpenWeather and Open-Meteo for weather; Nominatim and Open-Meteo geocoding to turn a farmer's location into coordinates; and Tavily web search.
+- **External APIs.** Claude on Amazon Bedrock, called through the Converse API, for reasoning, language, and vision; authenticated either with AWS IAM (SigV4, no stored key — only when Bedrock access is in the same AWS account as the hosting account) or a Bedrock API key in Secrets Manager (the default, needed whenever Bedrock billing is a separate AWS account from hosting). OpenWeather and Open-Meteo for weather; Nominatim and Open-Meteo geocoding to turn a farmer's location into coordinates; and Tavily web search.
 - **Data layer.** Mem0 memory, Supabase PostgreSQL (schema managed by Alembic), and Amazon S3 for private, encrypted leaf images. All data is scoped per farmer.
 - **Background workers.** Memory capture turns saved conversations into Mem0 memories (Supabase → Mem0). Report retention deletes old reports from Supabase. Object cleanup removes orphaned rows from Supabase along with their S3 objects.
 
@@ -232,7 +232,7 @@ Afterwards, the memory capture worker reads the saved conversation from Supabase
 | Backend API | FastAPI (Python) | REST routes, auth guard, uploads, voice endpoints |
 | Agent | Saathi Agent | Plans, calls tools, writes the reply |
 | LLM & vision | Claude on Amazon Bedrock Converse | Reasoning, tool use, replies in the farmer's language, leaf diagnosis, and defect comparison — all vision-capable Claude, no separate model weights |
-| Bedrock auth | AWS IAM (SigV4) | Signs every Bedrock request from the App Runner instance role; no stored Bedrock key |
+| Bedrock auth | AWS IAM (SigV4) or a Bedrock API key | IAM when Bedrock and hosting share an AWS account (no stored key); an API key in Secrets Manager when Bedrock billing is a separate account |
 | Voice | ElevenLabs | Speech-to-text and low-latency streaming text-to-speech for in-app voice; phone calls not yet wired up (section 6) |
 | Memory | Mem0 | Global farmer memory and per-crop memory |
 | Web search | Tavily | Fresh farming information, as one agent tool |
@@ -249,7 +249,7 @@ Afterwards, the memory capture worker reads the saved conversation from Supabase
 ![Privacy and security](docs/diagrams/11-privacy-security.png)
 
 - **Authentication.** Every API call carries a Cognito JWT, which FastAPI verifies against Cognito's JWKS before doing any work.
-- **Bedrock access.** Calls to Claude on Amazon Bedrock are SigV4-signed with the App Runner instance role's AWS credentials, which live only in that role, never in the mobile app or any secrets store.
+- **Bedrock access.** Calls to Claude on Amazon Bedrock are either SigV4-signed with the App Runner instance role's own AWS credentials (same-account Bedrock), or carry a Bedrock API key read from AWS Secrets Manager (a separate Bedrock-billing account) — either way, never in the mobile app.
 - **Per-farmer isolation.** Every database row, memory and image is scoped by `user_id`. One farmer's data or memories are never returned for another farmer.
 - **Private images.** Leaf photos sit in one non-public, server-side-encrypted S3 bucket. The app never receives a bucket URL or credential; every read and write goes through the backend, which validates the owner prefix first. Postgres stores object keys, not images.
 - **Secrets.** API keys and the database URL live in AWS Secrets Manager and reach the container only as runtime environment variables, never in the app or the repository.
@@ -276,7 +276,7 @@ Afterwards, the memory capture worker reads the saved conversation from Supabase
   sit behind typed provider protocols so a trained checkpoint can replace either later.
 
 **Phase 3: Saathi Agent — done**
-- Agent loop on Claude through Amazon Bedrock Converse, with AWS IAM (SigV4) auth.
+- Agent loop on Claude through Amazon Bedrock Converse, with AWS IAM (SigV4) or Bedrock API key auth, whichever matches whether Bedrock billing shares an account with hosting.
 - Tools: OpenWeather and Open-Meteo (live + forecast), Nominatim / Open-Meteo geocoding, Tavily
   web search, crop profile.
 - Mem0 global and per-crop memory, written by the memory capture worker.

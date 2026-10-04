@@ -17,10 +17,15 @@ values below.
 1. **Cognito.** Locate the app client for pool `ap-northeast-1_2tJtNxZbb`. Enable
    `USER_PASSWORD_AUTH` and refresh-token auth, and record the app client ID. Do not
    create a client secret for a mobile public client.
-2. **Bedrock.** Request access to `global.anthropic.claude-sonnet-4-6` in `ap-south-1`
-   for your account. Production uses `BEDROCK_USE_IAM=true` (the App Runner instance
-   role signs every request with SigV4) rather than a long-lived `BEDROCK_API_KEY`, so
-   no Bedrock key needs to exist in Secrets Manager at all.
+2. **Bedrock.** Request access to `global.anthropic.claude-sonnet-4-6` in `ap-south-1`.
+   Two auth modes are supported (`BedrockAuthMode` parameter in the CloudFormation
+   stack, step 5): `iam` signs every request with the App Runner instance role's own
+   SigV4 credentials, with no stored key at all — but this only works when Bedrock
+   access lives in the **same** AWS account as the hosting account. If Bedrock
+   tokens are billed on a **different** AWS account than the one hosting this
+   service (no cross-account IAM trust is set up by this template), use `api_key`
+   (the default): create a Bedrock API key in the Bedrock account and store it as a
+   Secrets Manager secret in the hosting account.
 3. **ElevenLabs.** Create an API key and choose or clone a voice; record both the
    secret key (starts `sk_`, not the key *ID*) and the voice ID.
 4. **Tavily.** Create an API key for the `web_search` agent tool.
@@ -43,10 +48,14 @@ ownership and authorization boundary.
 
 ## 4. Create the AWS resources Secrets Manager will reference
 
-In AWS Secrets Manager, create one plaintext secret per value and record its ARN:
-`DATABASE_URL`, `COGNITO_APP_CLIENT_ID`, `AUTH_RATE_LIMIT_HMAC_KEY` (32+ random
-characters — generate with `openssl rand -base64 32`), `OPENWEATHER_API_KEY`,
-`MEM0_API_KEY`, `TAVILY_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`.
+In AWS Secrets Manager (in the account hosting this service), create one plaintext
+secret per value and record its ARN: `DATABASE_URL`, `COGNITO_APP_CLIENT_ID`,
+`AUTH_RATE_LIMIT_HMAC_KEY` (32+ random characters — generate with
+`openssl rand -base64 32`), `OPENWEATHER_API_KEY`, `MEM0_API_KEY`, `TAVILY_API_KEY`,
+`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, and — when `BedrockAuthMode=api_key`
+(the default; required whenever Bedrock billing is a different AWS account than the
+one hosting this service) — `BEDROCK_API_KEY`, created from a Bedrock API key
+generated in whichever account that is.
 
 Create an ECR repository named `kishan-saathi-api` in `ap-south-1`.
 
@@ -61,6 +70,8 @@ aws cloudformation deploy \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
     ImageUri=<account>.dkr.ecr.ap-south-1.amazonaws.com/kishan-saathi-api:latest \
+    BedrockAuthMode=api_key \
+    BedrockApiKeySecretArn=<arn-in-the-bedrock-billing-account-or-a-secret-you-created-here-with-that-key> \
     DatabaseUrlSecretArn=<arn> \
     CognitoAppClientIdSecretArn=<arn> \
     AuthRateLimitHmacKeySecretArn=<arn> \

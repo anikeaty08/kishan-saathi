@@ -14,8 +14,10 @@ integration boundaries:
   comparisons — all through Claude's vision and text capability. Both are provider *plugins*
   behind typed protocols (`LeafInferenceProvider`, `ProgressionProvider`): an evaluated trained
   checkpoint can replace either later by adding one new class, with no other code changes.
-  Production signs every Bedrock request with the caller's IAM identity (`BEDROCK_USE_IAM=true`,
-  SigV4), so no long-lived Bedrock key needs to exist at all once deployed.
+  Production signs every request with the caller's IAM identity (`BEDROCK_USE_IAM=true`, SigV4)
+  when Bedrock access is in the same AWS account as the hosting account — otherwise (the default,
+  whenever Bedrock billing is a separate AWS account) it reads a Bedrock API key from Secrets
+  Manager instead, since IAM/SigV4 auth only grants access within one account.
 - Supabase PostgreSQL stores profiles, farms, plots, crop cycles, diagnoses, chat history,
   reminders, weather snapshots, memory records, activity timelines, reports, cleanup jobs, and
   provider-usage events.
@@ -55,7 +57,7 @@ The API exposes OpenAPI at `/docs`, liveness at `/health/live`, and database-bac
 | App | `APP_ENV=production`, `DEBUG=false`, `AUTH_RATE_LIMIT_HMAC_KEY` |
 | Database | `DATABASE_URL` with TLS, pool size and timeout settings |
 | Cognito | `COGNITO_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` |
-| Bedrock | `BEDROCK_MODEL_ID`, `BEDROCK_REGION`, `BEDROCK_USE_IAM=true` (preferred on AWS) or `BEDROCK_API_KEY` |
+| Bedrock | `BEDROCK_MODEL_ID`, `BEDROCK_REGION`, and either `BEDROCK_USE_IAM=true` (Bedrock in the same AWS account) or `BEDROCK_API_KEY` (Bedrock billed on a different account — the common case) |
 | Leaf vision | `LEAF_INFERENCE_BACKEND=bedrock_claude` (swap to a trained-model backend later without touching other code) |
 | S3 storage | `STORAGE_BACKEND=s3`, `S3_BUCKET`, `S3_REGION` (defaults to `AWS_REGION`), optional `S3_KMS_KEY_ID` |
 | Weather | `OPENWEATHER_API_KEY`; Open-Meteo needs no key for the configured APIs |
@@ -105,10 +107,13 @@ binding. The app client must enable the password and refresh-token flows used by
 
 ### Amazon Bedrock
 
-The adapter calls the official Converse endpoint directly, either with a Bedrock API key or, in
-production, with a SigV4-signed request built from the process's AWS credentials
-(`BEDROCK_USE_IAM=true`) — on AWS this is the App Runner instance role, so no Bedrock key is
-stored anywhere. It uses validated JSON-schema outputs, bounded retries, a maximum four-step tool
+The adapter calls the official Converse endpoint directly, either with a Bedrock API key read
+from Secrets Manager (`BEDROCK_USE_IAM=false`, the default — required whenever the AWS account
+paying for Bedrock tokens differs from the account hosting this service, since IAM/SigV4 auth
+only grants access within one account) or with a SigV4-signed request built from the process's
+own AWS credentials (`BEDROCK_USE_IAM=true`; on AWS this is the App Runner instance role, so no
+key is stored anywhere — but only correct when Bedrock access is in that same account). It uses
+validated JSON-schema outputs, bounded retries, a maximum four-step tool
 loop, deterministic Pydantic safety validation, a second structured safety review, and usage
 recording. Provider authentication, authorization, throttling, timeout, invalid-model, and
 malformed-response errors map to neutral application errors without exposing provider details.

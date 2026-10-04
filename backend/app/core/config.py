@@ -82,6 +82,18 @@ class Settings(BaseSettings):
     elevenlabs_stt_model_id: str = "scribe_v1"
     # 0 (off) to 4 (max latency optimization, some quality/normalization trade-off).
     elevenlabs_streaming_latency: int = Field(default=3, ge=0, le=4)
+
+    # ElevenLabs Conversational AI phone calls (two-way telephony): the agent
+    # routes every turn through our own Bedrock-backed Saathi Agent via a
+    # Custom LLM endpoint, rather than ElevenLabs' own model.
+    elevenlabs_agent_id: str = ""
+    elevenlabs_agent_phone_number_id: str = ""
+    # Verifies the signed post-call webhook (elevenlabs-signature: t=...,v0=...).
+    elevenlabs_webhook_secret: SecretStr = SecretStr("")
+    # Authenticates ElevenLabs' own calls into us (conversation-initiation and
+    # the custom-LLM endpoint), which carry no user JWT. Configured as a
+    # bearer token / custom header on the ElevenLabs agent, not end-user-facing.
+    elevenlabs_inbound_shared_secret: SecretStr = SecretStr("")
     memory_capture_interval_seconds: float = Field(default=30.0, ge=1, le=3600)
     memory_capture_batch_size: int = Field(default=20, ge=1, le=100)
     memory_capture_max_attempts: int = Field(default=10, ge=1, le=100)
@@ -230,6 +242,15 @@ class Settings(BaseSettings):
     @property
     def elevenlabs_configured(self) -> bool:
         return bool(self.elevenlabs_api_key.strip() and self.elevenlabs_voice_id.strip())
+
+    @property
+    def elevenlabs_calling_configured(self) -> bool:
+        return bool(
+            self.elevenlabs_configured
+            and self.elevenlabs_agent_id.strip()
+            and self.elevenlabs_webhook_secret.get_secret_value().strip()
+            and self.elevenlabs_inbound_shared_secret.get_secret_value().strip()
+        )
 
 
 @lru_cache

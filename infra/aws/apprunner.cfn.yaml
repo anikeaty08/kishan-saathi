@@ -87,6 +87,8 @@ Conditions:
 Resources:
   PrivateImageBucket:
     Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BucketEncryption:
         ServerSideEncryptionConfiguration:
@@ -143,7 +145,9 @@ Resources:
                 Action:
                   - bedrock:InvokeModel
                   - bedrock:InvokeModelWithResponseStream
-                Resource: "*"
+                Resource:
+                  - !Sub "arn:aws:bedrock:${BedrockRegion}::foundation-model/${BedrockModelId}"
+                  - !Sub "arn:aws:bedrock:${BedrockRegion}:${AWS::AccountId}:inference-profile/*"
         - PolicyName: PrivateImageBucketAccess
           PolicyDocument:
             Version: "2012-10-17"
@@ -157,6 +161,24 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !GetAtt PrivateImageBucket.Arn
+        # App Runner fetches RuntimeEnvironmentSecrets using this instance role at
+        # startup; without this, the service fails to start.
+        - PolicyName: SecretsManagerRead
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref BedrockApiKeySecretArn
+                  - !Ref DatabaseUrlSecretArn
+                  - !Ref CognitoAppClientIdSecretArn
+                  - !Ref AuthRateLimitHmacKeySecretArn
+                  - !Ref OpenWeatherApiKeySecretArn
+                  - !Ref Mem0ApiKeySecretArn
+                  - !Ref TavilyApiKeySecretArn
+                  - !Ref ElevenLabsApiKeySecretArn
+                  - !Ref ElevenLabsVoiceIdSecretArn
 
   Service:
     Type: AWS::AppRunner::Service
@@ -231,7 +253,7 @@ Resources:
         Interval: 10
         Timeout: 5
         HealthyThreshold: 1
-        UnhealthyThreshold: 5
+        UnhealthyThreshold: 3
 
 Outputs:
   ServiceUrl:

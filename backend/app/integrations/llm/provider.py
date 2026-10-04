@@ -196,11 +196,30 @@ class ChatRiskClassification(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class LLMTool:
-    """A narrowly scoped backend function the provider may let the model request."""
+    """A narrowly scoped backend function the provider may let the model request.
+
+    Most tools take no input (``execute``): the backend has already bound every
+    argument from the chat's own context, matching this codebase's "few
+    thoughtful, high-signal tools" policy. A tool may instead accept exactly one
+    required string argument (``query_argument_name`` + ``execute_with_query``),
+    used only where the model must supply content the backend cannot infer
+    (for example, a refined web-search query); this is deliberately the only
+    argument shape supported, to keep every tool's schema strict and small.
+    """
 
     name: str
     description: str
-    execute: Callable[[], Awaitable[str]]
+    execute: Callable[[], Awaitable[str]] | None = None
+    query_argument_name: str | None = None
+    query_argument_description: str | None = None
+    execute_with_query: Callable[[str], Awaitable[str]] | None = None
+
+    def __post_init__(self) -> None:
+        has_query_argument = self.query_argument_name is not None
+        if has_query_argument != (self.execute_with_query is not None):
+            raise ValueError("LLM_TOOL_QUERY_ARGUMENT_MISMATCH")
+        if has_query_argument == (self.execute is not None):
+            raise ValueError("LLM_TOOL_EXECUTE_VARIANT_REQUIRED")
 
 
 @dataclass(frozen=True, slots=True)

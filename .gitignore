@@ -45,5 +45,7 @@ system-design-docx-work/
 
 # Local planning and requirements notes
 *.txt
+# Required app asset (font license text), not a scratch note.
+!mobile/assets/fonts/Sora-OFL.txt
 
 # uv.lock is intentionally committed for reproducible application builds.

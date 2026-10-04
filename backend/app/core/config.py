@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import quote
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +26,13 @@ class Settings(BaseSettings):
     debug: bool = False
 
     database_url: str = "postgresql+asyncpg://krishisathi:krishisathi@localhost:5432/krishisathi"
+    # Component form used on AWS ECS, where Amazon RDS injects the managed password
+    # from Secrets Manager. When DATABASE_HOST is set these values build DATABASE_URL.
+    database_host: str = ""
+    database_port: int = Field(default=5432, ge=1, le=65535)
+    database_name: str = "krishisathi"
+    database_user: str = ""
+    database_password: SecretStr = SecretStr("")
     database_connect_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
     database_pool_size: int = Field(default=10, ge=1, le=100)
     database_max_overflow: int = Field(default=10, ge=0, le=100)
@@ -36,14 +44,20 @@ class Settings(BaseSettings):
     cognito_jwks_min_refresh_seconds: int = Field(default=60, ge=10, le=3600)
     cognito_jwks_max_bytes: int = Field(default=256 * 1024, ge=1024, le=1024 * 1024)
     external_request_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    aws_region: str = "ap-south-1"
     bedrock_api_key: SecretStr = SecretStr("")
+    # Sign Bedrock requests with the AWS default credential chain (ECS task role,
+    # environment, or profile) instead of a Bedrock API key.
+    bedrock_use_iam: bool = False
     bedrock_model_id: str = "global.anthropic.claude-sonnet-4-6"
     bedrock_region: str = "ap-south-1"
     # Bedrock can spend several minutes compiling a new structured-output
     # grammar, so allow that cold path while retaining a strict upper bound.
     bedrock_request_timeout_seconds: float = Field(default=300.0, gt=5, le=600)
     bedrock_max_retries: int = Field(default=2, ge=0, le=5)
-    leaf_inference_backend: Literal["disabled"] = "disabled"
+    leaf_inference_backend: Literal["disabled", "bedrock_claude"] = "disabled"
+    leaf_inference_model_id: str = ""
+    leaf_inference_max_tokens: int = Field(default=1500, ge=256, le=4096)
     voice_max_audio_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=25 * 1024 * 1024)
     voice_max_transcript_characters: int = Field(default=4000, ge=100, le=12000)
     voice_max_speech_characters: int = Field(default=12000, ge=100, le=20000)
@@ -59,6 +73,15 @@ class Settings(BaseSettings):
     memory_connections_per_minute: int = Field(default=2, ge=1, le=30)
     paid_provider_max_concurrent_requests: int = Field(default=4, ge=1, le=32)
     mem0_api_key: str = ""
+    tavily_api_key: str = ""
+
+    # ElevenLabs speech: low-latency streaming TTS + STT for in-app voice turns.
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id: str = ""
+    elevenlabs_tts_model_id: str = "eleven_flash_v2_5"
+    elevenlabs_stt_model_id: str = "scribe_v1"
+    # 0 (off) to 4 (max latency optimization, some quality/normalization trade-off).
+    elevenlabs_streaming_latency: int = Field(default=3, ge=0, le=4)
     memory_capture_interval_seconds: float = Field(default=30.0, ge=1, le=3600)
     memory_capture_batch_size: int = Field(default=20, ge=1, le=100)
     memory_capture_max_attempts: int = Field(default=10, ge=1, le=100)
@@ -70,12 +93,15 @@ class Settings(BaseSettings):
     weather_cache_seconds: int = Field(default=3600, ge=300, le=21600)
     weather_max_stale_seconds: int = Field(default=21600, ge=3600, le=86400)
 
-    storage_backend: Literal["local", "cloudinary"] = "local"
+    storage_backend: Literal["local", "s3"] = "local"
     local_storage_path: str = "./storage"
-    cloudinary_cloud_name: str = ""
-    cloudinary_api_key: SecretStr = SecretStr("")
-    cloudinary_api_secret: SecretStr = SecretStr("")
-    cloudinary_folder: str = "kishan-saathi-private"
+    s3_bucket: str = ""
+    s3_region: str = ""
+    s3_prefix: str = "kishan-saathi-private"
+    # Optional customer-managed KMS key; SSE-S3 (AES256) is used when empty.
+    s3_kms_key_id: str = ""
+    # Only for S3-compatible local emulators; leave empty for Amazon S3.
+    s3_endpoint_url: str = ""
     max_image_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024)
     max_diagnosis_upload_bytes: int = Field(
         default=50 * 1024 * 1024,
@@ -124,6 +150,18 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_settings(self) -> "Settings":
+        if self.database_host.strip():
+            if not self.database_user.strip():
+                raise ValueError("DATABASE_USER_REQUIRED")
+            self.database_url = (
+                "postgresql+asyncpg://"
+                f"{quote(self.database_user, safe='')}:"
+                f"{quote(self.database_password.get_secret_value(), safe='')}@"
+                f"{self.database_host.strip()}:{self.database_port}/"
+                f"{quote(self.database_name, safe='')}?ssl=require"
+            )
+        if not self.s3_region:
+            self.s3_region = self.aws_region
         if not self.cognito_region and self.cognito_user_pool_id:
             self.cognito_region = self.cognito_user_pool_id.partition("_")[0]
         if self.cognito_user_pool_id and not self.cognito_region:
@@ -132,10 +170,12 @@ class Settings(BaseSettings):
             raise ValueError("BEDROCK_MODEL_ID_REQUIRED")
         if not self.bedrock_region.strip():
             raise ValueError("BEDROCK_REGION_REQUIRED")
-        if self.storage_backend == "cloudinary" and not self.cloudinary_configured:
-            raise ValueError("CLOUDINARY_CONFIGURATION_REQUIRED")
-        if not self.cloudinary_folder.replace("-", "").replace("_", "").isalnum():
-            raise ValueError("CLOUDINARY_FOLDER_INVALID")
+        if self.storage_backend == "s3" and not self.s3_configured:
+            raise ValueError("S3_CONFIGURATION_REQUIRED")
+        if not self.s3_prefix.replace("-", "").replace("_", "").isalnum():
+            raise ValueError("S3_PREFIX_INVALID")
+        if self.leaf_inference_backend == "bedrock_claude" and not self.bedrock_configured:
+            raise ValueError("LEAF_INFERENCE_REQUIRES_BEDROCK")
         if any(origin == "*" for origin in self.cors_allowed_origins):
             raise ValueError("CORS_WILDCARD_FORBIDDEN")
         if self.app_env == "production":
@@ -145,8 +185,10 @@ class Settings(BaseSettings):
             uses_tls = "ssl=" in database_url or "sslmode=" in database_url
             if "localhost" in database_url or not uses_tls:
                 raise ValueError("PRODUCTION_DATABASE_TLS_REQUIRED")
-            if self.storage_backend != "cloudinary" or not self.cloudinary_configured:
-                raise ValueError("PRODUCTION_REQUIRES_CLOUDINARY_STORAGE")
+            if self.storage_backend != "s3" or not self.s3_configured:
+                raise ValueError("PRODUCTION_REQUIRES_S3_STORAGE")
+            if self.s3_endpoint_url:
+                raise ValueError("PRODUCTION_FORBIDS_S3_ENDPOINT_OVERRIDE")
             if not self.cognito_configured:
                 raise ValueError("PRODUCTION_REQUIRES_COGNITO")
             if len(self.auth_rate_limit_hmac_key.get_secret_value()) < 32:
@@ -167,19 +209,27 @@ class Settings(BaseSettings):
 
     @property
     def bedrock_configured(self) -> bool:
-        return bool(self.bedrock_api_key.get_secret_value().strip())
+        return self.bedrock_use_iam or bool(self.bedrock_api_key.get_secret_value().strip())
 
     @property
-    def cloudinary_configured(self) -> bool:
-        return bool(
-            self.cloudinary_cloud_name.strip()
-            and self.cloudinary_api_key.get_secret_value().strip()
-            and self.cloudinary_api_secret.get_secret_value().strip()
-        )
+    def s3_configured(self) -> bool:
+        return bool(self.s3_bucket.strip() and self.s3_region.strip())
+
+    @property
+    def effective_leaf_inference_model_id(self) -> str:
+        return self.leaf_inference_model_id.strip() or self.bedrock_model_id
 
     @property
     def openweather_configured(self) -> bool:
         return bool(self.openweather_api_key)
+
+    @property
+    def tavily_configured(self) -> bool:
+        return bool(self.tavily_api_key.strip())
+
+    @property
+    def elevenlabs_configured(self) -> bool:
+        return bool(self.elevenlabs_api_key.strip() and self.elevenlabs_voice_id.strip())
 
 
 @lru_cache

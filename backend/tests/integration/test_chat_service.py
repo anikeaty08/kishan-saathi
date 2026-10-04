@@ -29,6 +29,7 @@ from app.integrations.llm.provider import (
 )
 from app.integrations.llm.router import LLMRouter
 from app.integrations.memory.provider import MemoryFact, MemoryProvider, MemoryScope
+from app.integrations.search.provider import UnavailableWebSearchProvider
 from app.integrations.weather.provider import (
     CurrentWeather,
     ForecastDay,
@@ -293,6 +294,7 @@ async def test_general_and_plot_chats_use_distinct_context_and_configured_model(
                 reminders=ReminderRepository(session),
                 canonical_memory=MemoryRepository(session),
                 memory_writer=memory_writer,
+                web_search=UnavailableWebSearchProvider(),
             )
             general = await service.create_chat(FARMER, ChatCreate())
             plot_chat = await service.create_chat(
@@ -411,6 +413,7 @@ async def test_typed_agent_reminder_is_persisted_with_chat_scope() -> None:
                 reminders=reminders,
                 canonical_memory=MemoryRepository(session),
                 memory_writer=RecordingMemoryWriter(),
+                web_search=UnavailableWebSearchProvider(),
             )
             chat = await service.create_chat(FARMER, ChatCreate())
             reply = await service.send_message(
@@ -579,6 +582,7 @@ def _chat_service(session: AsyncSession, llm: CapturingLLM | None = None) -> Cha
         reminders=ReminderRepository(session),
         canonical_memory=MemoryRepository(session),
         memory_writer=RecordingMemoryWriter(),
+        web_search=UnavailableWebSearchProvider(),
     )
 
 

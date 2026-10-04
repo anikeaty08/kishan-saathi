@@ -14,11 +14,13 @@ from app.core.dependencies import (
     get_forecast_weather_provider,
     get_llm_provider,
     get_memory_provider,
+    get_web_search_provider,
 )
 from app.database.session import DatabasePort
 from app.integrations.llm.provider import LLMProvider
 from app.integrations.llm.router import LLMRouter
 from app.integrations.memory.provider import MemoryProvider
+from app.integrations.search.provider import WebSearchProvider
 from app.integrations.weather.provider import CurrentWeatherProvider, ForecastWeatherProvider
 from app.modules.chats.repository import ChatRepository
 from app.modules.chats.service import ChatService
@@ -42,6 +44,7 @@ def get_chat_service(
     forecast_weather_provider: Annotated[
         ForecastWeatherProvider, Depends(get_forecast_weather_provider)
     ],
+    web_search_provider: Annotated[WebSearchProvider, Depends(get_web_search_provider)],
 ) -> ChatService:
     return build_chat_service(
         settings=settings,
@@ -51,6 +54,7 @@ def get_chat_service(
         memory_provider=memory_provider,
         current_weather_provider=current_weather_provider,
         forecast_weather_provider=forecast_weather_provider,
+        web_search_provider=web_search_provider,
     )
 
 
@@ -63,6 +67,7 @@ def build_chat_service(
     memory_provider: MemoryProvider,
     current_weather_provider: CurrentWeatherProvider,
     forecast_weather_provider: ForecastWeatherProvider,
+    web_search_provider: WebSearchProvider,
 ) -> ChatService:
     """Build the direct chat use case for one request."""
 
@@ -88,4 +93,5 @@ def build_chat_service(
             llm=LLMRouter(llm_provider, settings),
             max_capture_attempts=settings.memory_capture_max_attempts,
         ),
+        web_search=web_search_provider,
     )

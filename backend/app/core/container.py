@@ -1,6 +1,7 @@
 """Startup dependency container and provider/plugin bindings."""
 
 from app.core.config import Settings
+from app.integrations.audio.elevenlabs import ElevenLabsAudioProvider
 from app.integrations.audio.provider import AudioProvider, UnavailableAudioProvider
 from app.integrations.auth.accounts import AccountAuthProvider, UnavailableAccountAuthProvider
 from app.integrations.auth.cognito import CognitoAuthProvider
@@ -8,6 +9,7 @@ from app.integrations.auth.cognito_accounts import CognitoAccountAuthProvider
 from app.integrations.auth.provider import AuthProvider, UnavailableAuthProvider
 from app.integrations.geocoding.open_meteo import OpenMeteoGeocodingProvider
 from app.integrations.geocoding.provider import GeocodingProvider
+from app.integrations.inference.bedrock_claude import BedrockClaudeLeafInferenceProvider
 from app.integrations.inference.provider import (
     LeafInferenceProvider,
     UnavailableLeafInferenceProvider,
@@ -21,9 +23,11 @@ from app.integrations.progression.provider import (
     ProgressionProvider,
     UnavailableProgressionProvider,
 )
-from app.integrations.storage.cloudinary import CloudinaryObjectStorage
+from app.integrations.search.provider import UnavailableWebSearchProvider, WebSearchProvider
+from app.integrations.search.tavily import TavilySearchProvider
 from app.integrations.storage.local import LocalObjectStorage
 from app.integrations.storage.provider import ObjectStorageProvider
+from app.integrations.storage.s3 import S3ObjectStorage
 from app.integrations.usage.provider import AIUsageSink
 from app.integrations.weather.open_meteo import OpenMeteoForecastProvider
 from app.integrations.weather.openweather import (
@@ -48,17 +52,23 @@ def build_account_auth_provider(settings: Settings) -> AccountAuthProvider:
 
 
 def build_object_storage(settings: Settings) -> ObjectStorageProvider:
-    """Select local development storage or private production Cloudinary."""
+    """Select local development storage or private, encrypted Amazon S3."""
 
-    if settings.storage_backend == "cloudinary":
-        return CloudinaryObjectStorage(settings)
+    if settings.storage_backend == "s3":
+        return S3ObjectStorage(settings)
     return LocalObjectStorage(settings.local_storage_path)
 
 
 def build_leaf_inference_provider(settings: Settings) -> LeafInferenceProvider:
-    """Fail honestly until an evaluated classifier checkpoint is supplied."""
+    """Select the vision classifier plugin, or fail honestly if none is configured.
 
-    del settings
+    ``bedrock_claude`` is a provider plugin behind the same typed protocol as any
+    future trained checkpoint: swapping this one config value is the only change
+    needed anywhere in the codebase once an evaluated model is ready.
+    """
+
+    if settings.leaf_inference_backend == "bedrock_claude" and settings.bedrock_configured:
+        return BedrockClaudeLeafInferenceProvider(settings)
     return UnavailableLeafInferenceProvider()
 
 
@@ -83,9 +93,10 @@ def build_progression_provider(settings: Settings) -> ProgressionProvider:
 
 
 def build_audio_provider(settings: Settings) -> AudioProvider:
-    """Voice remains unavailable until an approved speech provider is configured."""
+    """Select ElevenLabs speech, or fail honestly until it is configured."""
 
-    del settings
+    if settings.elevenlabs_configured:
+        return ElevenLabsAudioProvider(settings)
     return UnavailableAudioProvider()
 
 
@@ -101,3 +112,9 @@ def build_forecast_weather_provider(settings: Settings) -> ForecastWeatherProvid
 
 def build_geocoding_provider(settings: Settings) -> GeocodingProvider:
     return OpenMeteoGeocodingProvider(settings)
+
+
+def build_web_search_provider(settings: Settings) -> WebSearchProvider:
+    if not settings.tavily_configured:
+        return UnavailableWebSearchProvider()
+    return TavilySearchProvider(settings)

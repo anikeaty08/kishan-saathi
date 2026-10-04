@@ -5,6 +5,8 @@ checkpoint must provide this same ordered label set before it can be activated.
 Only a reviewed glossary may add farmer-visible translations.
 """
 
+from enum import Enum
+
 PLANTWILD_CLASS_NAMES = (
     "apple black rot",
     "apple leaf",
@@ -138,6 +140,31 @@ def crop_name_for_class(class_name: str) -> str:
     if class_name.startswith("bell pepper "):
         return "bell pepper"
     return class_name.split(" ", maxsplit=1)[0]
+
+
+_MULTI_WORD_CLASS_PREFIXES = ("bell pepper",)
+
+
+def disease_name_for_class(class_name: str) -> str:
+    """Return the disease portion of one class, or "healthy" for a plain leaf."""
+
+    for prefix in _MULTI_WORD_CLASS_PREFIXES:
+        if class_name.startswith(prefix + " "):
+            remainder = class_name[len(prefix) + 1 :]
+            break
+    else:
+        remainder = class_name.split(" ", maxsplit=1)[1] if " " in class_name else ""
+    return "healthy" if remainder == "leaf" else remainder
+
+
+def _enum_member_name(class_name: str) -> str:
+    return class_name.upper().replace(" ", "_").replace("-", "_")
+
+
+PlantWildClassName = Enum(  # type: ignore[misc]
+    "PlantWildClassName",
+    {_enum_member_name(name): name for name in PLANTWILD_CLASS_NAMES},
+)
 
 
 if len(PLANTWILD_CLASS_NAMES) != 89:

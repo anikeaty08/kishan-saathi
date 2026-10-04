@@ -22,6 +22,10 @@ class FarmerProfile(Base):
             "area_unit IN ('acre', 'hectare')",
             name="ck_farmer_profiles_area_unit",
         ),
+        CheckConstraint(
+            "phone_number IS NULL OR phone_number LIKE '+%'",
+            name="ck_farmer_profiles_phone_e164",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -30,6 +34,10 @@ class FarmerProfile(Base):
     email: Mapped[str] = mapped_column(String(320))
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # E.164 (e.g. "+919812345678"); set by the farmer to enable Saathi phone calls.
+    phone_number: Mapped[str | None] = mapped_column(
+        String(20), nullable=True, unique=True, index=True
+    )
     preferred_language: Mapped[str | None] = mapped_column(String(16), nullable=True)
     area_unit: Mapped[str] = mapped_column(String(16), default="acre", server_default="acre")
     notifications_enabled: Mapped[bool] = mapped_column(

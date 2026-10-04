@@ -41,12 +41,12 @@ Saathi can also start the conversation: an outbound call for a rain alert or a t
 
 ![System architecture](docs/diagrams/02-system-architecture.png)
 
-- **Clients.** The Flutter app (text, photo, voice) and a normal phone call.
-- **Managed identity and voice.** AWS Cognito issues JWTs; ElevenLabs runs the voice agent (speech-to-text, text-to-speech, calls).
-- **Backend (Docker on Render).** FastAPI checks each token against Cognito's JWKS, then hands chat, diagnosis and voice turns to the Saathi Agent. The agent works through a tool and data layer that wraps both neural networks.
-- **External APIs.** Claude on Amazon Bedrock, called through the Anthropic SDK and authenticated with AWS IAM, for reasoning and language; OpenWeather and Open-Meteo for weather; Nominatim and Open-Meteo geocoding to turn a farmer's location into coordinates; and Tavily web search.
-- **Data layer.** Mem0 memory, Supabase PostgreSQL (schema managed by Alembic), and Cloudinary for private leaf images. All data is scoped per farmer.
-- **Background workers.** Memory capture turns saved conversations into Mem0 memories (Supabase → Mem0). Report retention deletes old reports from Supabase. Object cleanup removes orphaned rows from Supabase along with their Cloudinary files.
+- **Clients.** The Flutter app (text, photo, voice). In-app voice is live today; Saathi calling a farmer, or a farmer phoning Saathi on an ordinary number, needs a telephony number this project does not yet have (see section 6).
+- **Managed identity and voice.** AWS Cognito issues JWTs; ElevenLabs provides speech-to-text and low-latency streaming text-to-speech for the in-app voice turn.
+- **Backend (Docker on AWS App Runner).** FastAPI checks each token against Cognito's JWKS, then hands chat, diagnosis and voice turns to the Saathi Agent. The agent works through a tool and data layer that wraps Claude's vision capability for both leaf diagnosis and defect comparison.
+- **External APIs.** Claude on Amazon Bedrock, called through the Converse API, for reasoning, language, and vision; authenticated either with AWS IAM (SigV4, no stored key — only when Bedrock access is in the same AWS account as the hosting account) or a Bedrock API key in Secrets Manager (the default, needed whenever Bedrock billing is a separate AWS account from hosting). OpenWeather and Open-Meteo for weather; Nominatim and Open-Meteo geocoding to turn a farmer's location into coordinates; and Tavily web search.
+- **Data layer.** Mem0 memory, Supabase PostgreSQL (schema managed by Alembic), and Amazon S3 for private, encrypted leaf images. All data is scoped per farmer.
+- **Background workers.** Memory capture turns saved conversations into Mem0 memories (Supabase → Mem0). Report retention deletes old reports from Supabase. Object cleanup removes orphaned rows from Supabase along with their S3 objects.
 
 ---
 
@@ -54,9 +54,9 @@ Saathi can also start the conversation: an outbound call for a rain alert or a t
 
 ![Agent and tool orchestration](docs/diagrams/03-agent-tool-orchestration.png)
 
-The Saathi Agent is the orchestrator. The neural networks and APIs are tools it chooses to call; there is no fixed pipeline.
+The Saathi Agent is the orchestrator. Claude's vision and the external APIs are tools it chooses to call; there is no fixed pipeline.
 
-**Inputs.** A text message, a leaf photo (as a Cloudinary id), or a voice transcript from ElevenLabs. Each is wrapped into a request context: farmer, crop, language, location.
+**Inputs.** A text message, a leaf photo (stored privately in S3 and referenced by its object key), or a voice transcript from ElevenLabs. Each is wrapped into a request context: farmer, crop, language, location.
 
 **The loop.**
 1. Recall memory from Mem0 (farmer + this crop).
@@ -70,8 +70,8 @@ The Saathi Agent is the orchestrator. The neural networks and APIs are tools it 
 
 | Tool | Backed by |
 |---|---|
-| `diagnose_leaf` | Leaf disease neural network |
-| `compare_defect` | Defect image comparison model |
+| `diagnose_leaf` | Claude on Amazon Bedrock (vision) |
+| `compare_defect` | Claude on Amazon Bedrock (vision) |
 | `geocode` | Nominatim, Open-Meteo geocoding |
 | `live_weather` | OpenWeather, Open-Meteo (now) |
 | `forecast` | OpenWeather, Open-Meteo (next 7 days) |
@@ -79,7 +79,7 @@ The Saathi Agent is the orchestrator. The neural networks and APIs are tools it 
 | `memory` search | Mem0 (written by the memory capture worker) |
 | `crop_profile` | Supabase (plot, crop, history) |
 
-A photo question needs the vision models; a sowing question needs weather and memory. Claude picks only what the question needs, using tool calling through the Anthropic SDK.
+A photo question needs Claude's vision; a sowing question needs weather and memory. Claude picks only what the question needs, using tool calling through the Bedrock Converse API.
 
 ---
 
@@ -87,14 +87,13 @@ A photo question needs the vision models; a sowing question needs weather and me
 
 ![Crop and leaf vision pipeline](docs/diagrams/04-leaf-ml-pipeline.png)
 
-1. The farmer snaps a leaf; the app compresses it and uploads it to Cloudinary as a private asset.
-2. FastAPI fetches the image through a signed URL and preprocesses it (resize, normalise).
-3. Two specialised models run:
-   - **Leaf disease neural network:** disease class + confidence (top-3).
-   - **Defect comparison model:** similarity to reference defect images and to earlier photos of the same crop, so progress can be tracked.
-4. The results are combined into a label, severity and confidence.
-5. **Confidence gate.** If confidence is high enough, the diagnosis goes to the Saathi Agent, which adds weather and crop memory to produce treatment advice. If not, Saathi asks for a clearer photo or checks Tavily for similar cases.
-6. Every diagnosis is stored in the `diagnoses` table with the image, label, score and model version.
+1. The farmer snaps a leaf; the app sends it to FastAPI, which sanitizes it (strips EXIF, resizes, re-encodes) and stores it privately in Amazon S3. The client never talks to the bucket directly.
+2. Two Claude-on-Bedrock vision calls run, each behind its own typed provider protocol so a trained checkpoint can later replace either with no other code changes:
+   - **Leaf diagnosis (`diagnose_leaf`):** ranked crop/disease candidates, constrained to a reviewed label manifest, plus a per-image quality score.
+   - **Defect/progression comparison (`compare_defect`):** a non-diagnostic visual-change read (improving/worsening/unchanged/unclear) against earlier photos of the same case, so progress can be tracked.
+3. The results are combined into a label, severity and confidence.
+4. **Confidence gate.** If confidence is high enough, the diagnosis goes to the Saathi Agent, which adds weather and crop memory to produce treatment advice. If not, Saathi asks for a clearer photo or checks Tavily for similar cases.
+5. Every diagnosis is stored in the `diagnoses` table with the image, label, score and model version.
 
 ---
 
@@ -119,19 +118,30 @@ There are two memory scopes:
 
 ![Voice and two-way calling](docs/diagrams/06-voice-two-way-calling.png)
 
-ElevenLabs handles speech and calls. The thinking is done by the same Saathi Agent used for text chat.
+ElevenLabs handles speech. The thinking is done by the same Saathi Agent used for text chat.
+In-app voice (A) is implemented today; a real telephone call, inbound or outbound (B), is not —
+it needs an ElevenLabs Conversational AI agent plus a telephony number this project does not yet
+have, on top of everything below.
 
-**A. Inbound (the farmer speaks, in the app or on a phone call).**
-1. ElevenLabs converts the farmer's audio to text and detects the end of each turn.
-2. The transcript goes to the FastAPI voice webhook, which passes the question plus farmer and crop ids to the Saathi Agent.
-3. The agent uses its tools and memory, then returns reply text.
-4. ElevenLabs speaks the reply in the farmer's language.
-5. The call log and transcript are saved to Supabase.
+**A. In-app voice turn (implemented).**
+1. The farmer records in the app; the clip is sent to `POST /voice/chats/{chat_id}/transcriptions`,
+   which ElevenLabs transcribes.
+2. The transcript is sent as an ordinary chat message to the same Saathi Agent used for text,
+   with the chat's farmer, farm, and crop context already attached.
+3. The agent uses its tools and memory, then returns reply text exactly as it would for a typed
+   message.
+4. The app requests `POST /voice/chats/{chat_id}/messages/{message_id}/speech`, and ElevenLabs
+   streams the reply back as audio — playback starts from the first chunk, not after the whole
+   clip renders, which is what keeps the turn feeling real-time.
+5. The message and its text are already saved as part of the ordinary chat history.
 
-**B. Outbound (Saathi calls the farmer).**
-1. A trigger fires, for example a heavy-rain forecast or a treatment follow-up that is due.
-2. FastAPI starts an outbound call through ElevenLabs, with context.
-3. The farmer's phone rings. Once they pick up, the call runs the same inbound loop.
+**B. Phone calls — inbound and outbound (not yet implemented).**
+1. A trigger would fire, for example a heavy-rain forecast or a treatment follow-up that is due,
+   or an inbound call to a Saathi phone number.
+2. FastAPI would start or receive the call through an ElevenLabs Conversational AI agent, with
+   context, and hand transcribed turns to the same Saathi Agent as (A).
+3. This needs a telephony number (for example via Twilio) that is an account-level purchase, and
+   the corresponding FastAPI webhook is not built yet.
 
 ---
 
@@ -146,7 +156,7 @@ Supabase schema, managed with Alembic migrations:
 | `users` | `id`, `cognito_sub` (unique), `name`, `phone`, `language`, `village / location` |
 | `plots` | `id`, `user_id`, `name`, `lat, lng`, `area_acres` |
 | `crops` | `id`, `plot_id`, `crop_type`, `variety`, `sowing_date`, `growth_stage` |
-| `leaf_images` | `id`, `crop_id`, `cloudinary_public_id`, `captured_at` |
+| `leaf_images` | `id`, `crop_id`, `s3_object_key`, `captured_at` |
 | `diagnoses` | `id`, `image_id`, `disease`, `confidence`, `model_version`, `advice` |
 | `conversations` | `id`, `user_id`, `crop_id` (optional), `channel` (text / voice / call), `started_at` |
 | `messages` | `id`, `conversation_id`, `role` (farmer / saathi), `content`, `created_at` |
@@ -155,11 +165,12 @@ Relationships: a user has many plots, a plot has many crops, a crop has many lea
 
 Around the database:
 - **AWS Cognito** owns identity; `users.cognito_sub` links to it.
-- **Cloudinary** stores the actual image files. Postgres keeps only the private `public_id`.
+- **Amazon S3** stores the actual image files, private and server-side encrypted. Postgres keeps
+  only the owner-scoped object key; the client never receives a bucket credential or URL.
 - **Mem0** stores memories tagged with `user_id` and `crop_id`.
 
 Background workers keep the data tidy:
-- **Object cleanup** removes orphaned rows and their Cloudinary files.
+- **Object cleanup** removes orphaned rows and their S3 objects.
 - **Report retention** deletes reports once they pass the retention period.
 - **Memory capture** reads saved conversations and writes memories to Mem0.
 
@@ -169,13 +180,22 @@ Background workers keep the data tidy:
 
 ![Deployment and infrastructure](docs/diagrams/08-deployment.png)
 
-- A push to the Git repository auto-deploys on Render.
-- Render builds the Dockerfile into a container image.
-- The pre-deploy command runs `alembic upgrade head` to migrate Supabase.
-- The web service runs one container: uvicorn + FastAPI, the Saathi Agent, the background workers (object cleanup, report retention, memory capture), and the weights for the leaf disease model and the comparison model.
-- Secrets are injected as environment variables at start: the Cognito pool, the AWS IAM credentials used for Bedrock, the other API keys, and the database URL.
-- The Flutter app talks to the service over HTTPS at the Render URL. ElevenLabs calls back into the voice webhook on the same service.
-- Everything else is a managed service: AWS Cognito, ElevenLabs, Amazon Bedrock (Claude), OpenWeather, Open-Meteo, Nominatim, Tavily, Mem0, Cloudinary, Supabase PostgreSQL.
+- A push to `main` that touches the backend builds the Docker image, pushes it to Amazon ECR, runs
+  `alembic upgrade head` against Supabase, and updates the AWS App Runner service — a GitHub
+  Actions workflow (`.github/workflows/deploy-aws.yml`), the AWS equivalent of the Render
+  auto-deploy this project used before.
+- The CloudFormation template at `infra/aws/apprunner.cfn.yaml` defines the App Runner service,
+  its ECR-pull role, and an instance role scoped to exactly Bedrock Converse and the private S3
+  prefix — no Bedrock key needs to exist anywhere.
+- The service runs one container: uvicorn + FastAPI, the Saathi Agent, and the background workers
+  (object cleanup, report retention, memory capture). Leaf diagnosis and defect comparison call
+  out to Bedrock rather than loading any model weights into the container.
+- Secrets (the database URL, Cognito app client ID, and the optional provider keys) live in AWS
+  Secrets Manager and are injected as environment variables at start; Bedrock access uses the
+  instance role's AWS credentials instead of a stored key.
+- The Flutter app talks to the service over HTTPS at the App Runner URL.
+- Everything else is a managed service: AWS Cognito, ElevenLabs, Amazon Bedrock (Claude),
+  OpenWeather, Open-Meteo, Nominatim, Tavily, Mem0, Amazon S3, Supabase PostgreSQL.
 
 ---
 
@@ -185,15 +205,17 @@ Background workers keep the data tidy:
 
 1. The farmer snaps a leaf and asks a question.
 2. The app gets or refreshes its JWT from Cognito.
-3. The app uploads the photo privately to Cloudinary and receives a `public_id`.
-4. The app calls `POST /diagnose` with the `public_id`, `crop_id` and JWT. FastAPI verifies the token.
-5. FastAPI runs the Saathi Agent for this farmer, crop and image.
-6. The agent recalls farmer and crop facts from Mem0.
-7. The agent calls `diagnose_leaf`.
-8. The leaf model fetches the image from Cloudinary through a signed URL and returns a disease and confidence.
-9. The agent asks OpenWeather / Open-Meteo for the forecast (for example, rain in the next 48 hours).
-10. Claude on Bedrock writes the advice in the farmer's language, and the agent saves the diagnosis and message to Supabase.
-11. FastAPI returns the advice (text + audio), and the app shows it and speaks it.
+3. The app sends the photo and question to FastAPI, which verifies the token and sanitizes the
+   image before storing it privately in Amazon S3 — the app never talks to the bucket itself.
+4. FastAPI runs the Saathi Agent for this farmer, crop and image.
+5. The agent recalls farmer and crop facts from Mem0.
+6. The agent calls `diagnose_leaf`, which sends the sanitized image to Claude on Bedrock and
+   returns ranked crop/disease candidates plus a confidence.
+7. The agent asks OpenWeather / Open-Meteo for the forecast (for example, rain in the next 48 hours).
+8. Claude on Bedrock writes the advice in the farmer's language, and the agent saves the diagnosis
+   and message to Supabase.
+9. FastAPI returns the advice as text; the app shows it and, if the farmer taps to listen, streams
+   ElevenLabs audio for it.
 
 Afterwards, the memory capture worker reads the saved conversation from Supabase and updates Mem0.
 
@@ -207,20 +229,18 @@ Afterwards, the memory capture worker reads the saved conversation from Supabase
 |---|---|---|
 | Mobile app | Flutter | Android app for text, photo and voice |
 | Sign-in | AWS Cognito | Sign-up, login, JWT tokens |
-| Backend API | FastAPI (Python) | REST routes, auth guard, uploads, voice webhook |
+| Backend API | FastAPI (Python) | REST routes, auth guard, uploads, voice endpoints |
 | Agent | Saathi Agent | Plans, calls tools, writes the reply |
-| LLM | Claude via the Anthropic SDK | Reasoning, tool use, replies in the farmer's language |
-| Model hosting | Amazon Bedrock | Runs Claude for the agent |
-| Bedrock auth | AWS IAM | Signs every Bedrock request; credentials stay on the server |
-| Vision models | Leaf disease neural network, defect image comparison model | Disease diagnosis and defect matching |
-| Voice and calls | ElevenLabs | Speech-to-text, text-to-speech, inbound and outbound calls |
+| LLM & vision | Claude on Amazon Bedrock Converse | Reasoning, tool use, replies in the farmer's language, leaf diagnosis, and defect comparison — all vision-capable Claude, no separate model weights |
+| Bedrock auth | AWS IAM (SigV4) or a Bedrock API key | IAM when Bedrock and hosting share an AWS account (no stored key); an API key in Secrets Manager when Bedrock billing is a separate account |
+| Voice | ElevenLabs | Speech-to-text and low-latency streaming text-to-speech for in-app voice; phone calls not yet wired up (section 6) |
 | Memory | Mem0 | Global farmer memory and per-crop memory |
-| Web search | Tavily | Fresh farming information |
+| Web search | Tavily | Fresh farming information, as one agent tool |
 | Weather | OpenWeather, Open-Meteo | Live conditions and forecast |
 | Geocoding | Nominatim, Open-Meteo geocoding | Farmer's location to coordinates |
 | Database | Supabase PostgreSQL + Alembic | Records and schema migrations |
-| Images | Cloudinary | Private leaf photos |
-| Deploy | Docker + Render | One container, auto-deploy |
+| Images | Amazon S3 | Private, encrypted leaf photos, read only through the backend |
+| Deploy | Docker + AWS App Runner | One container, ECR image, GitHub Actions auto-deploy |
 
 ---
 
@@ -229,10 +249,10 @@ Afterwards, the memory capture worker reads the saved conversation from Supabase
 ![Privacy and security](docs/diagrams/11-privacy-security.png)
 
 - **Authentication.** Every API call carries a Cognito JWT, which FastAPI verifies against Cognito's JWKS before doing any work.
-- **Bedrock access.** Calls to Claude on Amazon Bedrock are signed with AWS IAM credentials that live only in the backend's environment, never in the mobile app.
+- **Bedrock access.** Calls to Claude on Amazon Bedrock are either SigV4-signed with the App Runner instance role's own AWS credentials (same-account Bedrock), or carry a Bedrock API key read from AWS Secrets Manager (a separate Bedrock-billing account) — either way, never in the mobile app.
 - **Per-farmer isolation.** Every database row, memory and image is scoped by `user_id`. One farmer's data or memories are never returned for another farmer.
-- **Private images.** Leaf photos are private Cloudinary assets, read only through short-lived signed URLs. Postgres stores ids, not images.
-- **Secrets.** API keys, IAM credentials and database credentials live in Render environment variables, never in the app or the repository.
+- **Private images.** Leaf photos sit in one non-public, server-side-encrypted S3 bucket. The app never receives a bucket URL or credential; every read and write goes through the backend, which validates the owner prefix first. Postgres stores object keys, not images.
+- **Secrets.** API keys and the database URL live in AWS Secrets Manager and reach the container only as runtime environment variables, never in the app or the repository.
 - **Nothing kept forever.** The report retention worker deletes old reports, and the object cleanup worker removes orphaned photos and their rows.
 - **Safe advice.** The agent's compose step includes a safety check, and low-confidence diagnoses ask for a better photo instead of guessing.
 
@@ -242,32 +262,33 @@ Afterwards, the memory capture worker reads the saved conversation from Supabase
 
 ![Build plan](docs/diagrams/12-build-plan.png)
 
-**Phase 1: Foundation**
+**Phase 1: Foundation — done**
 - Flutter app shell with Cognito sign-up and login.
 - FastAPI service with the JWT auth guard.
-- Supabase schema with Alembic migrations (users, plots, crops).
-- Docker image and Render deploy with the pre-deploy migration.
+- Supabase schema with Alembic migrations.
+- Docker image; AWS App Runner deploy via CloudFormation, with migrations run in CI before deploy.
 
-**Phase 2: Leaf diagnosis**
-- Private photo upload to Cloudinary from the app.
-- Preprocessing plus the leaf disease neural network.
-- Defect image comparison model against reference and earlier photos.
-- Confidence gate and the `leaf_images` / `diagnoses` tables.
+**Phase 2: Leaf diagnosis — done, on Claude vision**
+- Private photo upload from the app, stored in Amazon S3.
+- Preprocessing (EXIF strip, resize, re-encode) plus Claude-on-Bedrock vision diagnosis.
+- Defect/progression comparison against earlier photos, also on Claude vision.
+- Confidence gate and the `diagnosis_images` / `diagnosis_assessments` tables. Both vision calls
+  sit behind typed provider protocols so a trained checkpoint can replace either later.
 
-**Phase 3: Saathi Agent**
-- Agent loop on Claude through the Anthropic SDK, hosted on Amazon Bedrock with AWS IAM auth.
-- Tools: OpenWeather and Open-Meteo (live + forecast), Nominatim / Open-Meteo geocoding, Tavily search, crop profile.
+**Phase 3: Saathi Agent — done**
+- Agent loop on Claude through Amazon Bedrock Converse, with AWS IAM (SigV4) or Bedrock API key auth, whichever matches whether Bedrock billing shares an account with hosting.
+- Tools: OpenWeather and Open-Meteo (live + forecast), Nominatim / Open-Meteo geocoding, Tavily
+  web search, crop profile.
 - Mem0 global and per-crop memory, written by the memory capture worker.
 - Conversations and messages, with replies in the farmer's language.
 
-**Phase 4: Voice and calling**
-- ElevenLabs voice agent for in-app voice.
-- Inbound phone calls through the FastAPI voice webhook.
-- Outbound calls for rain alerts and treatment follow-ups.
-- Call logs and transcripts in Supabase.
+**Phase 4: Voice and calling — in-app voice done; calling not started**
+- ElevenLabs speech-to-text and streaming text-to-speech for in-app voice.
+- Inbound and outbound phone calls: not implemented; needs an ElevenLabs Conversational AI agent
+  and a telephony number.
 
-**Phase 5: Hardening**
-- Privacy review of per-farmer scoping across database, Mem0 and Cloudinary.
+**Phase 5: Hardening — ongoing**
+- Privacy review of per-farmer scoping across database, Mem0 and S3.
 - Object cleanup and report retention workers.
-- Model evaluation, versioning and confidence tuning.
-- Monitoring and logging on Render.
+- Model evaluation, versioning and confidence tuning for the vision calls.
+- Monitoring and logging on AWS.

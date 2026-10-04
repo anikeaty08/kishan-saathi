@@ -495,21 +495,7 @@ class BedrockConverseProvider(LLMProvider):
             if tools:
                 body["toolConfig"] = {
                     "tools": [
-                        {
-                            "toolSpec": {
-                                "name": tool.name,
-                                "description": tool.description,
-                                "strict": True,
-                                "inputSchema": {
-                                    "json": {
-                                        "type": "object",
-                                        "properties": {},
-                                        "required": [],
-                                        "additionalProperties": False,
-                                    }
-                                },
-                            }
-                        }
+                        {"toolSpec": _tool_spec(tool)}
                         for tool in tools
                     ],
                     "toolChoice": {"auto": {}},
@@ -531,11 +517,10 @@ class BedrockConverseProvider(LLMProvider):
                     if (
                         not isinstance(name, str)
                         or not isinstance(tool_use_id, str)
-                        or arguments != {}
                         or name not in tool_by_name
                     ):
                         raise BedrockFailure(BedrockFailureKind.INVALID_RESPONSE)
-                    value = await tool_by_name[name].execute()
+                    value = await _invoke_tool(tool_by_name[name], arguments)
                     tool_results.append(
                         {
                             "toolResult": {
@@ -613,11 +598,77 @@ class BedrockConverseProvider(LLMProvider):
         )
 
 
+def _tool_spec(tool: LLMTool) -> dict[str, Any]:
+    if tool.query_argument_name is None:
+        properties: dict[str, Any] = {}
+        required: list[str] = []
+    else:
+        properties = {
+            tool.query_argument_name: {
+                "type": "string",
+                "description": tool.query_argument_description or "",
+            }
+        }
+        required = [tool.query_argument_name]
+    return {
+        "name": tool.name,
+        "description": tool.description,
+        "strict": True,
+        "inputSchema": {
+            "json": {
+                "type": "object",
+                "properties": properties,
+                "required": required,
+                "additionalProperties": False,
+            }
+        },
+    }
+
+
+async def _invoke_tool(tool: LLMTool, arguments: Any) -> str:
+    if tool.query_argument_name is None:
+        if arguments != {} or tool.execute is None:
+            raise BedrockFailure(BedrockFailureKind.INVALID_RESPONSE)
+        return await tool.execute()
+    if (
+        not isinstance(arguments, dict)
+        or set(arguments) != {tool.query_argument_name}
+        or not isinstance(arguments[tool.query_argument_name], str)
+        or not arguments[tool.query_argument_name].strip()
+        or tool.execute_with_query is None
+    ):
+        raise BedrockFailure(BedrockFailureKind.INVALID_RESPONSE)
+    return await tool.execute_with_query(arguments[tool.query_argument_name])
+
+
 def _capture_tools(tools: tuple[LLMTool, ...], results: dict[str, str]) -> tuple[LLMTool, ...]:
+    """Cache each tool's result once per turn, keyed by name and any query."""
+
     def capture(tool: LLMTool) -> LLMTool:
+        if tool.query_argument_name is not None and tool.execute_with_query is not None:
+            underlying_with_query = tool.execute_with_query
+
+            async def execute_with_query(query: str) -> str:
+                key = f"{tool.name}:{query}"
+                if key not in results:
+                    results[key] = await underlying_with_query(query)
+                return results[key]
+
+            return LLMTool(
+                name=tool.name,
+                description=tool.description,
+                query_argument_name=tool.query_argument_name,
+                query_argument_description=tool.query_argument_description,
+                execute_with_query=execute_with_query,
+            )
+
+        underlying = tool.execute
+        if underlying is None:
+            raise ValueError("LLM_TOOL_EXECUTE_VARIANT_REQUIRED")
+
         async def execute() -> str:
             if tool.name not in results:
-                results[tool.name] = await tool.execute()
+                results[tool.name] = await underlying()
             return results[tool.name]
 
         return LLMTool(name=tool.name, description=tool.description, execute=execute)

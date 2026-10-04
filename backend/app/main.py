@@ -21,6 +21,7 @@ from app.core.container import (
     build_memory_provider,
     build_object_storage,
     build_progression_provider,
+    build_web_search_provider,
 )
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, request_context_middleware
@@ -34,6 +35,7 @@ from app.integrations.inference.provider import LeafInferenceProvider
 from app.integrations.llm.provider import LLMProvider
 from app.integrations.memory.provider import MemoryProvider
 from app.integrations.progression.provider import ProgressionProvider
+from app.integrations.search.provider import WebSearchProvider
 from app.integrations.storage.provider import ObjectStorageProvider
 from app.integrations.weather.provider import CurrentWeatherProvider, ForecastWeatherProvider
 from app.modules.memories.worker import MemoryCaptureWorker
@@ -54,6 +56,7 @@ def create_app(
     forecast_weather_provider: ForecastWeatherProvider | None = None,
     geocoding_provider: GeocodingProvider | None = None,
     progression_provider: ProgressionProvider | None = None,
+    web_search_provider: WebSearchProvider | None = None,
     audio_provider: AudioProvider | None = None,
     account_auth_provider: AccountAuthProvider | None = None,
 ) -> FastAPI:
@@ -88,6 +91,7 @@ def create_app(
         resolved_settings
     )
     resolved_geocoding = geocoding_provider or build_geocoding_provider(resolved_settings)
+    resolved_web_search = web_search_provider or build_web_search_provider(resolved_settings)
     cleanup_worker = ObjectCleanupWorker(
         settings=resolved_settings,
         database=resolved_database,
@@ -118,6 +122,7 @@ def create_app(
             await memory_capture_worker.stop()
             await report_retention_worker.stop()
             await cleanup_worker.stop()
+            await application.state.web_search_provider.close()
             await application.state.geocoding_provider.close()
             await application.state.forecast_weather_provider.close()
             await application.state.current_weather_provider.close()
@@ -153,6 +158,7 @@ def create_app(
     application.state.current_weather_provider = resolved_current_weather
     application.state.forecast_weather_provider = resolved_forecast_weather
     application.state.geocoding_provider = resolved_geocoding
+    application.state.web_search_provider = resolved_web_search
     if resolved_settings.cors_allowed_origins:
         application.add_middleware(
             CORSMiddleware,

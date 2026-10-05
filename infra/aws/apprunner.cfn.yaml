@@ -39,13 +39,12 @@ Parameters:
       from the one hosting this service.
   BedrockApiKeySecretArn:
     Type: String
+    Default: ""
     Description: >
-      Secrets Manager ARN for the Bedrock API key. Required in api_key mode.
-      In iam mode this value is never read by the app, so pass any existing
-      secret ARN (e.g. the same one as AuthRateLimitHmacKeySecretArn) as a
-      harmless placeholder. Irrelevant (but still required by this
-      template) when ANTHROPIC_API_KEY is used instead of Bedrock — same
-      placeholder rule applies.
+      Secrets Manager ARN for the Bedrock API key. Only needed when
+      BedrockAuthMode=api_key and AnthropicApiKeySecretArn is blank (Bedrock
+      is actually in use). Leave blank otherwise — it is then omitted
+      entirely, nothing to fill in or fake with a placeholder.
   AnthropicApiKeySecretArn:
     Type: String
     Default: ""
@@ -143,22 +142,28 @@ Parameters:
     Default: ""
   ElevenLabsWebhookSecretArn:
     Type: String
+    Default: ""
     Description: >
-      Secrets Manager ARN for the ElevenLabs post-call webhook signing secret.
-      Required by this template regardless of whether calling is enabled; pass
-      any existing secret ARN as a harmless placeholder if not using it yet.
+      Secrets Manager ARN for the ElevenLabs post-call webhook signing
+      secret. Leave blank if not using phone calling — omitted entirely.
   ElevenLabsInboundSharedSecretArn:
     Type: String
+    Default: ""
     Description: >
       Secrets Manager ARN for the shared secret that authenticates
       ElevenLabs' own calls into the Custom-LLM webhook (no farmer JWT exists
-      on that request). Same placeholder rule as above if unused.
+      on that request). Leave blank if not using phone calling.
 
 Conditions:
   BedrockIamMode: !Equals [!Ref BedrockAuthMode, "iam"]
   UseRds: !Equals [!Ref DatabaseMode, "rds"]
   HasEngineVersion: !Not [!Equals [!Ref DatabaseEngineVersion, ""]]
   HasAnthropicKey: !Not [!Equals [!Ref AnthropicApiKeySecretArn, ""]]
+  NeedsBedrockApiKey: !And
+    - !Not [!Condition BedrockIamMode]
+    - !Not [!Condition HasAnthropicKey]
+  HasElevenLabsWebhookSecret: !Not [!Equals [!Ref ElevenLabsWebhookSecretArn, ""]]
+  HasElevenLabsInboundSharedSecret: !Not [!Equals [!Ref ElevenLabsInboundSharedSecretArn, ""]]
 
 Resources:
   PrivateImageBucket:
@@ -312,7 +317,7 @@ Resources:
                 Resource:
                   !If
                     - UseRds
-                    - - !Ref BedrockApiKeySecretArn
+                    - - !If [NeedsBedrockApiKey, !Ref BedrockApiKeySecretArn, !Ref AWS::NoValue]
                       - !If [HasAnthropicKey, !Ref AnthropicApiKeySecretArn, !Ref AWS::NoValue]
                       - !GetAtt Database.MasterUserSecret.SecretArn
                       - !Ref CognitoAppClientIdSecretArn
@@ -322,9 +327,9 @@ Resources:
                       - !Ref TavilyApiKeySecretArn
                       - !Ref ElevenLabsApiKeySecretArn
                       - !Ref ElevenLabsVoiceIdSecretArn
-                      - !Ref ElevenLabsWebhookSecretArn
-                      - !Ref ElevenLabsInboundSharedSecretArn
-                    - - !Ref BedrockApiKeySecretArn
+                      - !If [HasElevenLabsWebhookSecret, !Ref ElevenLabsWebhookSecretArn, !Ref AWS::NoValue]
+                      - !If [HasElevenLabsInboundSharedSecret, !Ref ElevenLabsInboundSharedSecretArn, !Ref AWS::NoValue]
+                    - - !If [NeedsBedrockApiKey, !Ref BedrockApiKeySecretArn, !Ref AWS::NoValue]
                       - !If [HasAnthropicKey, !Ref AnthropicApiKeySecretArn, !Ref AWS::NoValue]
                       - !Ref DatabaseUrlSecretArn
                       - !Ref CognitoAppClientIdSecretArn
@@ -334,8 +339,8 @@ Resources:
                       - !Ref TavilyApiKeySecretArn
                       - !Ref ElevenLabsApiKeySecretArn
                       - !Ref ElevenLabsVoiceIdSecretArn
-                      - !Ref ElevenLabsWebhookSecretArn
-                      - !Ref ElevenLabsInboundSharedSecretArn
+                      - !If [HasElevenLabsWebhookSecret, !Ref ElevenLabsWebhookSecretArn, !Ref AWS::NoValue]
+                      - !If [HasElevenLabsInboundSharedSecret, !Ref ElevenLabsInboundSharedSecretArn, !Ref AWS::NoValue]
 
   Service:
     Type: AWS::AppRunner::Service
@@ -432,8 +437,11 @@ Resources:
             RuntimeEnvironmentSecrets:
               !If
                 - UseRds
-                - - Name: BEDROCK_API_KEY
-                    Value: !Ref BedrockApiKeySecretArn
+                - - !If
+                      - NeedsBedrockApiKey
+                      - Name: BEDROCK_API_KEY
+                        Value: !Ref BedrockApiKeySecretArn
+                      - !Ref AWS::NoValue
                   - !If
                       - HasAnthropicKey
                       - Name: ANTHROPIC_API_KEY
@@ -457,12 +465,21 @@ Resources:
                     Value: !Ref ElevenLabsApiKeySecretArn
                   - Name: ELEVENLABS_VOICE_ID
                     Value: !Ref ElevenLabsVoiceIdSecretArn
-                  - Name: ELEVENLABS_WEBHOOK_SECRET
-                    Value: !Ref ElevenLabsWebhookSecretArn
-                  - Name: ELEVENLABS_INBOUND_SHARED_SECRET
-                    Value: !Ref ElevenLabsInboundSharedSecretArn
-                - - Name: BEDROCK_API_KEY
-                    Value: !Ref BedrockApiKeySecretArn
+                  - !If
+                      - HasElevenLabsWebhookSecret
+                      - Name: ELEVENLABS_WEBHOOK_SECRET
+                        Value: !Ref ElevenLabsWebhookSecretArn
+                      - !Ref AWS::NoValue
+                  - !If
+                      - HasElevenLabsInboundSharedSecret
+                      - Name: ELEVENLABS_INBOUND_SHARED_SECRET
+                        Value: !Ref ElevenLabsInboundSharedSecretArn
+                      - !Ref AWS::NoValue
+                - - !If
+                      - NeedsBedrockApiKey
+                      - Name: BEDROCK_API_KEY
+                        Value: !Ref BedrockApiKeySecretArn
+                      - !Ref AWS::NoValue
                   - !If
                       - HasAnthropicKey
                       - Name: ANTHROPIC_API_KEY
@@ -484,10 +501,16 @@ Resources:
                     Value: !Ref ElevenLabsApiKeySecretArn
                   - Name: ELEVENLABS_VOICE_ID
                     Value: !Ref ElevenLabsVoiceIdSecretArn
-                  - Name: ELEVENLABS_WEBHOOK_SECRET
-                    Value: !Ref ElevenLabsWebhookSecretArn
-                  - Name: ELEVENLABS_INBOUND_SHARED_SECRET
-                    Value: !Ref ElevenLabsInboundSharedSecretArn
+                  - !If
+                      - HasElevenLabsWebhookSecret
+                      - Name: ELEVENLABS_WEBHOOK_SECRET
+                        Value: !Ref ElevenLabsWebhookSecretArn
+                      - !Ref AWS::NoValue
+                  - !If
+                      - HasElevenLabsInboundSharedSecret
+                      - Name: ELEVENLABS_INBOUND_SHARED_SECRET
+                        Value: !Ref ElevenLabsInboundSharedSecretArn
+                      - !Ref AWS::NoValue
       InstanceConfiguration:
         Cpu: !Ref Cpu
         Memory: !Ref Memory

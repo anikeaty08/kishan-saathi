@@ -167,6 +167,133 @@ async def test_provider_executes_only_declared_empty_argument_tools() -> None:
     assert tool_result["toolUseId"] == "tool-1"
 
 
+def test_llm_tool_requires_exactly_one_execute_variant() -> None:
+    with pytest.raises(ValueError, match="LLM_TOOL_EXECUTE_VARIANT_REQUIRED"):
+        LLMTool(name="broken", description="neither variant supplied")
+    with pytest.raises(ValueError, match="LLM_TOOL_QUERY_ARGUMENT_MISMATCH"):
+        LLMTool(
+            name="broken",
+            description="query name without an executor",
+            query_argument_name="query",
+        )
+
+
+@pytest.mark.asyncio
+async def test_provider_passes_the_declared_query_argument_to_its_tool() -> None:
+    queries: list[str] = []
+
+    async def search(query: str) -> str:
+        queries.append(query)
+        return '{"results":[]}'
+
+    client = FakeBedrockClient(
+        [
+            BedrockResponse(
+                payload={
+                    "output": {
+                        "message": {
+                            "content": [
+                                {
+                                    "toolUse": {
+                                        "toolUseId": "tool-1",
+                                        "name": "web_search",
+                                        "input": {"query": "neem oil brinjal pest"},
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "usage": {},
+                },
+                request_id="tool",
+                request_count=1,
+            ),
+            _core_response({"short_answer": "Here is what current sources say."}),
+            _actions_response(),
+            _response({"unsafe": False, "reason_codes": []}, "safety"),
+        ]
+    )
+    provider = BedrockConverseProvider(
+        Settings(_env_file=None, bedrock_api_key="test"),
+        client=cast(BedrockConverseClient, client),
+    )
+
+    await provider.respond(
+        LLMRequest(
+            task=LLMTask.AGRICULTURAL_GUIDANCE,
+            instructions="Use the trusted tool.",
+            input_text="What controls this pest?",
+            farmer_id=FARMER,
+            tools=(
+                LLMTool(
+                    name="web_search",
+                    description="Search the live web for farming information",
+                    query_argument_name="query",
+                    query_argument_description="A focused search query",
+                    execute_with_query=search,
+                ),
+            ),
+        ),
+        model="global.anthropic.claude-sonnet-4-6",
+    )
+
+    assert queries == ["neem oil brinjal pest"]
+    tool_spec = client.calls[0]["body"]["toolConfig"]["tools"][0]["toolSpec"]
+    assert tool_spec["inputSchema"]["json"]["required"] == ["query"]
+
+
+@pytest.mark.asyncio
+async def test_provider_rejects_a_query_tool_called_with_no_or_wrong_arguments() -> None:
+    async def search(query: str) -> str:
+        return query
+
+    invalid_tool_use = BedrockResponse(
+        payload={
+            "output": {
+                "message": {
+                    "content": [
+                        {
+                            "toolUse": {
+                                "toolUseId": "tool-1",
+                                "name": "web_search",
+                                "input": {},
+                            }
+                        }
+                    ]
+                }
+            },
+            "usage": {},
+        },
+        request_id="tool",
+        request_count=1,
+    )
+    # The adapter retries an INVALID_RESPONSE once, so the fake must repeat it.
+    client = FakeBedrockClient([invalid_tool_use, invalid_tool_use])
+    provider = BedrockConverseProvider(
+        Settings(_env_file=None, bedrock_api_key="test"),
+        client=cast(BedrockConverseClient, client),
+    )
+
+    with pytest.raises(ApplicationError, match="LLM_INVALID_RESPONSE"):
+        await provider.respond(
+            LLMRequest(
+                task=LLMTask.AGRICULTURAL_GUIDANCE,
+                instructions="Use the trusted tool.",
+                input_text="What controls this pest?",
+                farmer_id=FARMER,
+                tools=(
+                    LLMTool(
+                        name="web_search",
+                        description="Search the live web for farming information",
+                        query_argument_name="query",
+                        execute_with_query=search,
+                    ),
+                ),
+            ),
+            model="global.anthropic.claude-sonnet-4-6",
+        )
+
+
 @pytest.mark.asyncio
 async def test_provider_rebuilds_nested_contract_from_flat_bedrock_wire_reply() -> None:
     assessment_id = UUID("00000000-0000-0000-0000-000000000099")

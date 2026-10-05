@@ -12,10 +12,8 @@ def _production(**overrides: object) -> Settings:
         "database_url": (
             "postgresql+asyncpg://service:password@database.example/krishisathi?ssl=require"
         ),
-        "storage_backend": "cloudinary",
-        "cloudinary_cloud_name": "private-images",
-        "cloudinary_api_key": "cloudinary-key",
-        "cloudinary_api_secret": "cloudinary-secret",
+        "storage_backend": "s3",
+        "s3_bucket": "kishan-saathi-private-images",
         "cognito_user_pool_id": "ap-northeast-1_pool",
         "cognito_app_client_id": "client-id",
         "auth_rate_limit_hmac_key": "a-production-secret-with-at-least-32-characters",
@@ -40,10 +38,9 @@ def test_fully_configured_production_settings_are_accepted() -> None:
             "PRODUCTION_REQUIRES_AUTH_RATE_LIMIT_HMAC_KEY",
         ),
         ({"bedrock_api_key": ""}, "PRODUCTION_REQUIRES_BEDROCK"),
-        (
-            {"cloudinary_api_secret": ""},
-            "CLOUDINARY_CONFIGURATION_REQUIRED",
-        ),
+        ({"s3_bucket": ""}, "S3_CONFIGURATION_REQUIRED"),
+        ({"storage_backend": "local"}, "PRODUCTION_REQUIRES_S3_STORAGE"),
+        ({"s3_endpoint_url": "http://localhost:4566"}, "PRODUCTION_FORBIDS_S3_ENDPOINT"),
         ({"openweather_api_key": ""}, "PRODUCTION_REQUIRES_OPENWEATHER"),
         ({"mem0_api_key": ""}, "PRODUCTION_REQUIRES_MEM0"),
     ],

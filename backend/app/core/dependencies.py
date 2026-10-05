@@ -19,6 +19,7 @@ from app.integrations.inference.provider import LeafInferenceProvider
 from app.integrations.llm.provider import LLMProvider
 from app.integrations.memory.provider import MemoryProvider
 from app.integrations.progression.provider import ProgressionProvider
+from app.integrations.search.provider import WebSearchProvider
 from app.integrations.storage.provider import ObjectStorageProvider
 from app.integrations.weather.provider import CurrentWeatherProvider, ForecastWeatherProvider
 
@@ -69,6 +70,10 @@ def get_progression_provider(request: Request) -> ProgressionProvider:
 
 def get_audio_provider(request: Request) -> AudioProvider:
     return cast(AudioProvider, request.app.state.audio_provider)
+
+
+def get_web_search_provider(request: Request) -> WebSearchProvider:
+    return cast(WebSearchProvider, request.app.state.web_search_provider)
 
 
 def get_paid_operation_rate_limiter(request: Request) -> PaidOperationRateLimiter:

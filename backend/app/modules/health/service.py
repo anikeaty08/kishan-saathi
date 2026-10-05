@@ -21,10 +21,14 @@ class HealthService:
         database: DatabasePort,
         *,
         leaf_inference_available: bool = False,
+        web_search_available: bool = False,
+        voice_available: bool = False,
     ) -> None:
         self._settings = settings
         self._database = database
         self._leaf_inference_available = leaf_inference_available
+        self._web_search_available = web_search_available
+        self._voice_available = voice_available
         self._logger = structlog.get_logger(__name__)
 
     def liveness(self) -> HealthResponse:
@@ -45,11 +49,16 @@ class HealthService:
             "memory": bool(self._settings.mem0_api_key),
             "current_weather": self._settings.openweather_configured,
             "leaf_inference": self._leaf_inference_available,
+            "web_search": self._web_search_available,
+            "voice": self._voice_available,
             "object_storage": (
-                self._settings.storage_backend == "local" or self._settings.cloudinary_configured
+                self._settings.storage_backend == "local" or self._settings.s3_configured
             ),
         }
-        required = {key: value for key, value in configured.items() if key != "leaf_inference"}
+        optional_checks = {"leaf_inference", "web_search", "voice"}
+        required = {
+            key: value for key, value in configured.items() if key not in optional_checks
+        }
         checks = {
             name: DependencyCheck(
                 status=DependencyStatus.UP if available else DependencyStatus.DOWN

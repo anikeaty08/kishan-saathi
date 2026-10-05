@@ -2,7 +2,9 @@
 
 from app.core.config import Settings
 from app.integrations.anthropic.client import AnthropicDirectClient
+from app.integrations.audio.calls_provider import CallingProvider, UnavailableCallingProvider
 from app.integrations.audio.elevenlabs import ElevenLabsAudioProvider
+from app.integrations.audio.elevenlabs_calls import ElevenLabsCallingProvider
 from app.integrations.audio.provider import AudioProvider, UnavailableAudioProvider
 from app.integrations.auth.accounts import AccountAuthProvider, UnavailableAccountAuthProvider
 from app.integrations.auth.cognito import CognitoAuthProvider
@@ -116,6 +118,14 @@ def build_audio_provider(settings: Settings) -> AudioProvider:
     if settings.elevenlabs_configured:
         return ElevenLabsAudioProvider(settings)
     return UnavailableAudioProvider()
+
+
+def build_calling_provider(settings: Settings) -> CallingProvider:
+    """Select ElevenLabs telephony, or fail honestly until it is configured."""
+
+    if settings.elevenlabs_calling_configured:
+        return ElevenLabsCallingProvider(settings)
+    return UnavailableCallingProvider()
 
 
 def build_current_weather_provider(settings: Settings) -> CurrentWeatherProvider:

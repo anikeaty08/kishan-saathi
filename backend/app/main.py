@@ -13,6 +13,7 @@ from app.core.container import (
     build_account_auth_provider,
     build_audio_provider,
     build_auth_provider,
+    build_calling_provider,
     build_current_weather_provider,
     build_forecast_weather_provider,
     build_geocoding_provider,
@@ -27,6 +28,7 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, request_context_middleware
 from app.core.rate_limits import AuthRateLimiter, PaidOperationRateLimiter
 from app.database.session import Database, DatabasePort
+from app.integrations.audio.calls_provider import CallingProvider
 from app.integrations.audio.provider import AudioProvider
 from app.integrations.auth.accounts import AccountAuthProvider
 from app.integrations.auth.provider import AuthProvider
@@ -58,6 +60,7 @@ def create_app(
     progression_provider: ProgressionProvider | None = None,
     web_search_provider: WebSearchProvider | None = None,
     audio_provider: AudioProvider | None = None,
+    calling_provider: CallingProvider | None = None,
     account_auth_provider: AccountAuthProvider | None = None,
 ) -> FastAPI:
     """Build an application with explicit, replaceable process dependencies."""
@@ -82,6 +85,7 @@ def create_app(
         resolved_settings
     )
     resolved_audio_provider = audio_provider or build_audio_provider(resolved_settings)
+    resolved_calling_provider = calling_provider or build_calling_provider(resolved_settings)
     paid_operation_rate_limiter = PaidOperationRateLimiter(resolved_settings, resolved_database)
     auth_rate_limiter = AuthRateLimiter(resolved_settings, resolved_database)
     resolved_current_weather = current_weather_provider or build_current_weather_provider(
@@ -128,6 +132,7 @@ def create_app(
             await application.state.current_weather_provider.close()
             await application.state.memory_provider.close()
             await application.state.audio_provider.close()
+            await application.state.calling_provider.close()
             await application.state.progression_provider.close()
             await application.state.llm_provider.close()
             await application.state.leaf_inference_provider.close()
@@ -153,6 +158,7 @@ def create_app(
     application.state.memory_provider = resolved_memory_provider
     application.state.progression_provider = resolved_progression_provider
     application.state.audio_provider = resolved_audio_provider
+    application.state.calling_provider = resolved_calling_provider
     application.state.paid_operation_rate_limiter = paid_operation_rate_limiter
     application.state.auth_rate_limiter = auth_rate_limiter
     application.state.current_weather_provider = resolved_current_weather

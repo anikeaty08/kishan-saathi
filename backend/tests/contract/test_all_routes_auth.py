@@ -91,7 +91,7 @@ async def test_every_protected_operation_fails_closed_without_bearer_token() -> 
             assert response.status_code == 401, (method, path, response.text)
             assert response.json()["error"]["code"] == "AUTH_TOKEN_REQUIRED", (method, path)
 
-    assert len(protected) == 76
+    assert len(protected) == 77
 
 
 @pytest.mark.asyncio
@@ -123,4 +123,34 @@ async def test_every_public_operation_is_reachable_without_bearer_authentication
         if operation[1].startswith("/api/v1/auth/")
     ]
     assert len(auth_operations) == 7
-    assert len(_operations(application)) == 87
+
+    # ElevenLabs' webhooks carry no farmer JWT at all; they authenticate with
+    # ElevenLabs' own signing schemes instead (HMAC / a shared secret), so
+    # they are intentionally outside both buckets above. Audited directly.
+    webhook_operations = [
+        operation
+        for operation in _operations(application)
+        if operation[1].startswith("/webhooks/elevenlabs/")
+    ]
+    assert sorted(webhook_operations) == [
+        ("POST", "/webhooks/elevenlabs/custom-llm"),
+        ("POST", "/webhooks/elevenlabs/post-call"),
+    ]
+    transport = ASGITransport(app=application, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        missing_signature = await client.post("/webhooks/elevenlabs/post-call", json={})
+        assert missing_signature.status_code == 401, missing_signature.text
+        assert (
+            missing_signature.json()["error"]["code"] == "VOICE_CALL_WEBHOOK_SIGNATURE_INVALID"
+        )
+
+        missing_secret = await client.post(
+            "/webhooks/elevenlabs/custom-llm", json={"messages": [], "model": "x"}
+        )
+        assert missing_secret.status_code in {401, 503}, missing_secret.text
+        assert missing_secret.json()["error"]["code"] in {
+            "VOICE_CALL_WEBHOOK_SIGNATURE_INVALID",
+            "VOICE_CALL_PROVIDER_NOT_CONFIGURED",
+        }
+
+    assert len(_operations(application)) == 90

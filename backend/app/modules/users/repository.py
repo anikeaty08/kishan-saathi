@@ -1,6 +1,7 @@
 """Farmer-profile persistence contract and SQLAlchemy adapter boundary."""
 
 from typing import Protocol
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +15,10 @@ class UserRepositoryPort(Protocol):
 
     async def get_by_subject(self, subject: str) -> FarmerProfile | None: ...
 
+    async def get_by_id(self, farmer_id: UUID) -> FarmerProfile | None: ...
+
+    async def get_by_phone_number(self, phone_number: str) -> FarmerProfile | None: ...
+
     def add(self, identity: ExternalIdentity) -> FarmerProfile: ...
 
 
@@ -26,6 +31,18 @@ class SqlAlchemyUserRepository:
     async def get_by_subject(self, subject: str) -> FarmerProfile | None:
         result = await self._session.execute(
             select(FarmerProfile).where(FarmerProfile.cognito_sub == subject)
+        )
+        return result.scalar_one_or_none()
+
+    async def get_by_id(self, farmer_id: UUID) -> FarmerProfile | None:
+        result = await self._session.execute(
+            select(FarmerProfile).where(FarmerProfile.id == farmer_id)
+        )
+        return result.scalar_one_or_none()
+
+    async def get_by_phone_number(self, phone_number: str) -> FarmerProfile | None:
+        result = await self._session.execute(
+            select(FarmerProfile).where(FarmerProfile.phone_number == phone_number)
         )
         return result.scalar_one_or_none()
 

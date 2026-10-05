@@ -34,7 +34,21 @@ replacement values below.
      in the Bedrock account and store it as a Secrets Manager secret in the hosting
      account.
 3. **ElevenLabs.** Create an API key and choose or clone a voice; record both the
-   secret key (starts `sk_`, not the key *ID*) and the voice ID.
+   secret key (starts `sk_`, not the key *ID*) and the voice ID. This alone is
+   enough for in-app voice (record → transcribe → reply → speak).
+
+   For two-way **phone calls** (Saathi calling a farmer; see step 7a), additionally:
+   - Create a Conversational AI agent in the ElevenLabs dashboard and a phone number
+     for it (SIP trunk or Twilio); record the agent id and agent-phone-number id.
+   - Under the agent's LLM settings, choose **Custom LLM**, set the server URL to
+     `https://<your-app-runner-url>/webhooks/elevenlabs/custom-llm`, and set the "API
+     key" field to a random shared secret you generate (`openssl rand -hex 32`) — this
+     becomes `ELEVENLABS_INBOUND_SHARED_SECRET` below; ElevenLabs sends it back as
+     `Authorization: Bearer <secret>` on every turn, which the backend verifies before
+     routing the turn through the real Saathi Agent.
+   - Enable post-call webhooks (workspace settings → webhooks) pointed at
+     `https://<your-app-runner-url>/webhooks/elevenlabs/post-call`, and record the
+     signing secret it gives you as `ELEVENLABS_WEBHOOK_SECRET`.
 4. **Tavily.** Create an API key for the `web_search` agent tool.
 5. **OpenWeather.** Create or rotate an API key.
 6. **Mem0.** Record the platform API key.
@@ -85,6 +99,9 @@ secret per value and record its ARN: `COGNITO_APP_CLIENT_ID`,
 - `BEDROCK_API_KEY`, when `BedrockAuthMode=api_key` (the default) and not using
   `ANTHROPIC_API_KEY`, created from a Bedrock API key generated in whichever account
   bills for Bedrock;
+- `ELEVENLABS_WEBHOOK_SECRET` and `ELEVENLABS_INBOUND_SHARED_SECRET`, from step 2's
+  phone-calling setup — the stack requires both ARNs regardless, so pass any existing
+  secret ARN as a harmless placeholder if you are not enabling calling yet;
 - `DATABASE_URL`, only when `DatabaseMode=external` (skip entirely for the default
   `DatabaseMode=rds` — RDS creates its own secret for you).
 
@@ -113,6 +130,10 @@ aws cloudformation deploy \
     TavilyApiKeySecretArn=<arn> \
     ElevenLabsApiKeySecretArn=<arn> \
     ElevenLabsVoiceIdSecretArn=<arn> \
+    ElevenLabsWebhookSecretArn=<arn-or-placeholder> \
+    ElevenLabsInboundSharedSecretArn=<arn-or-placeholder> \
+    ElevenLabsAgentId=<agent-id-or-blank> \
+    ElevenLabsAgentPhoneNumberId=<agent-phone-number-id-or-blank> \
     CorsAllowedOrigins='[]'
 ```
 
@@ -164,6 +185,12 @@ Runner service URL (`aws apprunner describe-service ... --query Service.ServiceU
 9. Delete uploaded media records and confirm cleanup jobs remove their private S3
    objects.
 10. Hit `/health/ready` and confirm every configured dependency reports `up`.
+11. If phone calling is enabled (step 2): register the test farmer's `phone_number`,
+    `POST /api/v1/voice/calls` to have Saathi call that number, answer it, and confirm
+    the agent actually answers questions in real time (not a canned greeting) — then
+    check `/health/ready` or the database `voice_call_logs` row for that conversation
+    once the call ends, confirming `status=completed` and a transcript summary arrived
+    through the post-call webhook.
 
 Record request IDs and HTTP status codes, but never tokens, farmer data, or provider
 secrets.
@@ -175,11 +202,28 @@ Database migrations are forward-only in production; do not run Alembic downgrade
 without a reviewed data-preservation plan. If a provider fails, restore its secret or
 configuration in Secrets Manager and verify `/health/ready` before resuming traffic.
 
-## Known limitation: phone calls
+## Two-way phone calls
 
-Voice in the app (record → transcribe → reply → speak) is fully implemented. Saathi
-calling a farmer, or a farmer phoning Saathi on an ordinary phone number (README
-section 6), additionally needs an ElevenLabs Conversational AI agent and a telephony
-number (for example through Twilio), which is an account-level purchase this runbook
-does not cover. The backend's voice webhook contract is ready to extend once that
-number exists.
+Voice in the app (record → transcribe → reply → speak) and two-way telephone calling
+are both fully implemented end to end: `POST /api/v1/voice/calls` has Saathi call a
+farmer's registered number; every turn of that live conversation is routed through
+the same `ChatService` used for text chat via a Custom-LLM webhook
+(`/webhooks/elevenlabs/custom-llm`), so replies come from the real Saathi Agent, not a
+generic model; `/webhooks/elevenlabs/post-call` records the final transcript summary
+and status once the call ends. See `tests/integration/test_voice_calls_integration.py`
+for the end-to-end proof (real HTTP request → real agent reply → real persisted chat
+message → valid SSE response ElevenLabs can speak) and `tests/unit/test_elevenlabs_calls.py` /
+`tests/unit/test_voice_calling_service.py` for the provider- and service-level tests.
+
+What this runbook cannot do for you — these are account-level, one-time setup steps in
+the ElevenLabs dashboard, covered in step 2 above:
+
+- Creating the Conversational AI agent and a telephony number for it (SIP trunk or
+  Twilio) is a purchase/account action, not something this template provisions.
+- **Inbound calls** (a farmer phoning Saathi directly) work once a number is assigned
+  to the agent, but a call that never went through `POST /api/v1/voice/calls` has no
+  reliable way for the backend to know which farmer is calling — ElevenLabs' Custom-LLM
+  request carries no caller-ID field today. Such calls still get a safe, honest reply
+  explaining how to link a phone number in the app, rather than guessing whose data to
+  show; full inbound personalization needs a caller-ID-to-farmer lookup ElevenLabs does
+  not yet expose to a Custom-LLM integration.

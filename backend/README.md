@@ -144,9 +144,13 @@ Both are optional, narrowly-scoped tools behind the same typed-provider pattern 
 integration: unset the API key and the feature fails honestly (`web_search` is omitted from the
 agent's tool list; voice endpoints return `VOICE_PROVIDER_NOT_CONFIGURED`) rather than guessing.
 ElevenLabs streaming starts forwarding audio as soon as the first chunk is ready, which is what
-keeps an in-app voice turn feeling real-time; a live telephone call (inbound or outbound) is a
-separate capability that additionally needs an ElevenLabs Conversational AI agent and a telephony
-number, and is not wired up yet.
+keeps an in-app voice turn feeling real-time. A live telephone call (inbound or outbound) is a
+separate, also-implemented capability: `app/modules/voice/calls_router.py` exposes
+`POST /api/v1/voice/calls` to trigger an outbound call and the two webhooks ElevenLabs needs
+(`/webhooks/elevenlabs/custom-llm` for live turns, `/webhooks/elevenlabs/post-call` for the
+signed wrap-up) — see "Two-way phone calls" in `docs/DEPLOYMENT.md` for the one remaining
+account-level setup step (an ElevenLabs agent and telephony number) and the known limitation on
+inbound caller identification.
 
 ## Chat lifecycle
 
@@ -195,9 +199,12 @@ Render Blueprint this project used before. Follow
   remain blocked until an approved local authoritative source is configured. This is a product
   safety decision, not a missing integration.
 - Phone calls — a farmer calling Saathi, or Saathi calling a farmer, on an ordinary telephone
-  number — need an ElevenLabs Conversational AI agent plus a telephony number (for example
-  through Twilio), which is an account-level purchase outside this repository. In-app voice
-  (record → transcribe → reply → speak) does not need this and is fully implemented.
+  number — are fully implemented (outbound trigger, Custom-LLM turn routing, signed post-call
+  webhook; see `docs/DEPLOYMENT.md`), but still need an ElevenLabs Conversational AI agent plus a
+  telephony number (for example through Twilio), which is an account-level purchase outside this
+  repository. Inbound calls additionally cannot always resolve which farmer is calling, since
+  ElevenLabs' Custom-LLM request carries no caller-ID field; such a turn gets a safe, generic
+  reply instead of guessing whose data to show.
 - Leaf diagnosis and the progression comparison both currently run on Claude vision rather than
   an evaluated trained checkpoint; see "Amazon Bedrock" above for how to replace either later.
 - A live deployment cannot be fully verified until the database, Cognito app client, Claude

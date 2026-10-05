@@ -41,7 +41,7 @@ Saathi can also start the conversation: an outbound call for a rain alert or a t
 
 ![System architecture](docs/diagrams/02-system-architecture.png)
 
-- **Clients.** The Flutter app (text, photo, voice). In-app voice is live today; Saathi calling a farmer, or a farmer phoning Saathi on an ordinary number, needs a telephony number this project does not yet have (see section 6).
+- **Clients.** The Flutter app (text, photo, voice). In-app voice, Saathi calling a farmer, and a farmer phoning Saathi are all implemented (see section 6); the one remaining step is an account-level ElevenLabs telephony number, not backend code.
 - **Managed identity and voice.** AWS Cognito issues JWTs; ElevenLabs provides speech-to-text and low-latency streaming text-to-speech for the in-app voice turn.
 - **Backend (Docker on AWS App Runner).** FastAPI checks each token against Cognito's JWKS, then hands chat, diagnosis and voice turns to the Saathi Agent. The agent works through a tool and data layer that wraps Claude's vision capability for both leaf diagnosis and defect comparison.
 - **External APIs.** Claude, for reasoning, language, and vision — called either directly (`ANTHROPIC_API_KEY`) or through Amazon Bedrock's Converse API, authenticated either with AWS IAM (SigV4, no stored key — only when Bedrock access is in the same AWS account as the hosting account) or a Bedrock API key in Secrets Manager (needed whenever Bedrock billing is a separate AWS account from hosting). OpenWeather and Open-Meteo for weather; Nominatim and Open-Meteo geocoding to turn a farmer's location into coordinates; and Tavily web search.
@@ -119,11 +119,11 @@ There are two memory scopes:
 ![Voice and two-way calling](docs/diagrams/06-voice-two-way-calling.png)
 
 ElevenLabs handles speech. The thinking is done by the same Saathi Agent used for text chat.
-In-app voice (A) is implemented today; a real telephone call, inbound or outbound (B), is not —
-it needs an ElevenLabs Conversational AI agent plus a telephony number this project does not yet
-have, on top of everything below.
+Both in-app voice (A) and real two-way telephone calls (B) are implemented. (B) still needs
+an ElevenLabs Conversational AI agent and a telephony number — an account-level purchase in the
+ElevenLabs dashboard, not a backend gap — see `backend/docs/DEPLOYMENT.md` step 2 for that setup.
 
-**A. In-app voice turn (implemented).**
+**A. In-app voice turn.**
 1. The farmer records in the app; the clip is sent to `POST /voice/chats/{chat_id}/transcriptions`,
    which ElevenLabs transcribes.
 2. The transcript is sent as an ordinary chat message to the same Saathi Agent used for text,
@@ -135,13 +135,19 @@ have, on top of everything below.
    clip renders, which is what keeps the turn feeling real-time.
 5. The message and its text are already saved as part of the ordinary chat history.
 
-**B. Phone calls — inbound and outbound (not yet implemented).**
-1. A trigger would fire, for example a heavy-rain forecast or a treatment follow-up that is due,
-   or an inbound call to a Saathi phone number.
-2. FastAPI would start or receive the call through an ElevenLabs Conversational AI agent, with
-   context, and hand transcribed turns to the same Saathi Agent as (A).
-3. This needs a telephony number (for example via Twilio) that is an account-level purchase, and
-   the corresponding FastAPI webhook is not built yet.
+**B. Phone calls — outbound (implemented) and inbound (implemented, with one honest limit).**
+1. The farmer taps "call me" in the app (`POST /api/v1/voice/calls`); the backend checks their
+   registered number and asks ElevenLabs to place the call.
+2. ElevenLabs routes every live turn of that call to the backend's Custom-LLM endpoint
+   (`/webhooks/elevenlabs/custom-llm`) instead of its own model — the backend hands that turn to
+   the same Saathi Agent as (A), carrying the farmer and chat identity set when the call started,
+   and returns the reply as streamed text for ElevenLabs to speak.
+3. `/webhooks/elevenlabs/post-call`, HMAC-verified, records the call's outcome and transcript
+   summary once it ends.
+4. Inbound calls (a farmer phoning Saathi directly) work once a number is assigned to the agent,
+   but ElevenLabs' Custom-LLM request carries no caller-ID today, so the backend cannot always
+   tell which farmer is calling; such a turn gets a safe, generic reply pointing the caller to the
+   app instead of guessing whose data to show.
 
 ---
 
@@ -236,7 +242,7 @@ Afterwards, the memory capture worker reads the saved conversation from PostgreS
 | Agent | Saathi Agent | Plans, calls tools, writes the reply |
 | LLM & vision | Claude, direct or via Amazon Bedrock Converse | Reasoning, tool use, replies in the farmer's language, leaf diagnosis, and defect comparison — all vision-capable Claude, no separate model weights |
 | Claude auth | `ANTHROPIC_API_KEY` (direct, preferred when set), or Bedrock via AWS IAM (SigV4) or a Bedrock API key | IAM when Bedrock and hosting share an AWS account (no stored key); an API key in Secrets Manager when Bedrock billing is a separate account |
-| Voice | ElevenLabs | Speech-to-text and low-latency streaming text-to-speech for in-app voice; phone calls not yet wired up (section 6) |
+| Voice | ElevenLabs | Speech-to-text and low-latency streaming text-to-speech for in-app voice and two-way phone calls (section 6) |
 | Memory | Mem0 | Global farmer memory and per-crop memory |
 | Web search | Tavily | Fresh farming information, as one agent tool |
 | Weather | OpenWeather, Open-Meteo | Live conditions and forecast |
@@ -280,16 +286,17 @@ Afterwards, the memory capture worker reads the saved conversation from PostgreS
   sit behind typed provider protocols so a trained checkpoint can replace either later.
 
 **Phase 3: Saathi Agent — done**
-- Agent loop on Claude through Amazon Bedrock Converse, with AWS IAM (SigV4) or Bedrock API key auth, whichever matches whether Bedrock billing shares an account with hosting.
+- Agent loop on Claude, called directly or through Amazon Bedrock Converse (AWS IAM/SigV4 or a Bedrock API key, whichever matches whether Bedrock billing shares an account with hosting).
 - Tools: OpenWeather and Open-Meteo (live + forecast), Nominatim / Open-Meteo geocoding, Tavily
   web search, crop profile.
 - Mem0 global and per-crop memory, written by the memory capture worker.
 - Conversations and messages, with replies in the farmer's language.
 
-**Phase 4: Voice and calling — in-app voice done; calling not started**
+**Phase 4: Voice and calling — done**
 - ElevenLabs speech-to-text and streaming text-to-speech for in-app voice.
-- Inbound and outbound phone calls: not implemented; needs an ElevenLabs Conversational AI agent
-  and a telephony number.
+- Inbound and outbound phone calls, routed through the same Saathi Agent via a Custom-LLM
+  webhook, plus the signed post-call webhook. Needs an ElevenLabs Conversational AI agent and a
+  telephony number (account-level setup, not backend work) to go live.
 
 **Phase 5: Hardening — ongoing**
 - Privacy review of per-farmer scoping across database, Mem0 and S3.

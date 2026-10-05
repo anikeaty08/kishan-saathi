@@ -35,9 +35,16 @@ class ElevenLabsCallingProvider:
         self._owns_http_client = http_client is None
 
     async def start_outbound_call(
-        self, *, to_number: str, dynamic_variables: dict[str, str]
+        self, *, to_number: str, custom_llm_extra_body: dict[str, str]
     ) -> str:
-        """Place one outbound call and return ElevenLabs' conversation id."""
+        """Place one outbound call and return ElevenLabs' conversation id.
+
+        ``custom_llm_extra_body`` is forwarded verbatim as ``elevenlabs_extra_body``
+        on every Custom-LLM turn request for this conversation (see
+        https://elevenlabs.io/docs/agents-platform/customization/llm/custom-llm) —
+        this is how the custom-LLM endpoint learns which farmer and chat a given
+        call belongs to, since that endpoint carries no farmer JWT.
+        """
 
         try:
             response = await self._http.post(
@@ -48,8 +55,7 @@ class ElevenLabsCallingProvider:
                     "agent_phone_number_id": self._agent_phone_number_id,
                     "to_number": to_number,
                     "conversation_initiation_client_data": {
-                        "type": "conversation_initiation_client_data",
-                        "dynamic_variables": dynamic_variables,
+                        "custom_llm_extra_body": custom_llm_extra_body,
                     },
                 },
             )

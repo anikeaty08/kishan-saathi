@@ -12,6 +12,7 @@ from app.core.errors import ApplicationError
 from app.core.rate_limits import AuthRateLimiter, PaidOperationRateLimiter
 from app.core.security import AuthContext
 from app.database.session import DatabasePort
+from app.integrations.audio.calls_provider import CallingProvider
 from app.integrations.audio.provider import AudioProvider
 from app.integrations.auth.provider import AuthProvider
 from app.integrations.geocoding.provider import GeocodingProvider
@@ -70,6 +71,10 @@ def get_progression_provider(request: Request) -> ProgressionProvider:
 
 def get_audio_provider(request: Request) -> AudioProvider:
     return cast(AudioProvider, request.app.state.audio_provider)
+
+
+def get_calling_provider(request: Request) -> CallingProvider:
+    return cast(CallingProvider, request.app.state.calling_provider)
 
 
 def get_web_search_provider(request: Request) -> WebSearchProvider:

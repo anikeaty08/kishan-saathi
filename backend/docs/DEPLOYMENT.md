@@ -93,12 +93,12 @@ secret per value and record its ARN: `COGNITO_APP_CLIENT_ID`,
 `openssl rand -base64 32`), `OPENWEATHER_API_KEY`, `MEM0_API_KEY`, `TAVILY_API_KEY`,
 `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, and:
 
-- `ANTHROPIC_API_KEY`, if using direct Anthropic — the stack accepts this ARN but it
-  can also be any placeholder secret ARN if you are using Bedrock instead (the app
-  never reads it when `ANTHROPIC_API_KEY` is empty);
-- `BEDROCK_API_KEY`, when `BedrockAuthMode=api_key` (the default) and not using
-  `ANTHROPIC_API_KEY`, created from a Bedrock API key generated in whichever account
-  bills for Bedrock;
+- `ANTHROPIC_API_KEY`, only if using direct Anthropic — leave the parameter blank in
+  the console otherwise and the stack omits it entirely, nothing to fake;
+- `BEDROCK_API_KEY`, only when actually using Bedrock (`BedrockAuthMode=api_key` and
+  `AnthropicApiKeySecretArn` left blank), created from a Bedrock API key generated in
+  whichever account bills for Bedrock — leave the parameter blank otherwise, same as
+  above, no placeholder needed;
 - `ELEVENLABS_WEBHOOK_SECRET` and `ELEVENLABS_INBOUND_SHARED_SECRET`, from step 2's
   phone-calling setup — the stack requires both ARNs regardless, so pass any existing
   secret ARN as a harmless placeholder if you are not enabling calling yet;
@@ -122,7 +122,6 @@ aws cloudformation deploy \
     DatabaseVpcId=<vpc-id> \
     DatabaseSubnetIds=<subnet-id-1>,<subnet-id-2> \
     AnthropicApiKeySecretArn=<arn> \
-    BedrockApiKeySecretArn=<any-secret-arn-as-placeholder-when-not-using-bedrock> \
     CognitoAppClientIdSecretArn=<arn> \
     AuthRateLimitHmacKeySecretArn=<arn> \
     OpenWeatherApiKeySecretArn=<arn> \

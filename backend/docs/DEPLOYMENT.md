@@ -1,41 +1,66 @@
 # AWS Deployment Runbook
 
 The backend runs as one Docker container on AWS App Runner, pulling the image from
-Amazon ECR. A push to `main` builds and pushes the image, runs the database migration,
-then updates the App Runner service — the AWS equivalent of the old Render Blueprint's
-auto-deploy. This runbook is ordered so secrets never enter Git and a failed dependency
-cannot produce a deceptively healthy deployment.
+Amazon ECR. A push to `main` builds and pushes the image, runs the database migration
+(from the container itself on start for the default private-RDS setup, or from this
+workflow for an external database), then updates the App Runner service — the AWS
+equivalent of the old Render Blueprint's auto-deploy. This runbook is ordered so
+secrets never enter Git and a failed dependency cannot produce a deceptively healthy
+deployment.
 
 ## 1. Rotate any credential that was ever pasted into chat or committed
 
-Any key that has been shared outside AWS Secrets Manager (Bedrock, Mem0, ElevenLabs,
-Tavily, OpenWeather) must be rotated before production use. Use only the replacement
-values below.
+Any key that has been shared outside AWS Secrets Manager (Anthropic, Bedrock, Mem0,
+ElevenLabs, Tavily, OpenWeather) must be rotated before production use. Use only the
+replacement values below.
 
 ## 2. Complete provider prerequisites
 
 1. **Cognito.** Locate the app client for pool `ap-northeast-1_2tJtNxZbb`. Enable
    `USER_PASSWORD_AUTH` and refresh-token auth, and record the app client ID. Do not
    create a client secret for a mobile public client.
-2. **Bedrock.** Request access to `global.anthropic.claude-sonnet-4-6` in `ap-south-1`.
-   Two auth modes are supported (`BedrockAuthMode` parameter in the CloudFormation
-   stack, step 5): `iam` signs every request with the App Runner instance role's own
-   SigV4 credentials, with no stored key at all — but this only works when Bedrock
-   access lives in the **same** AWS account as the hosting account. If Bedrock
-   tokens are billed on a **different** AWS account than the one hosting this
-   service (no cross-account IAM trust is set up by this template), use `api_key`
-   (the default): create a Bedrock API key in the Bedrock account and store it as a
-   Secrets Manager secret in the hosting account.
+2. **Claude.** Either works; the backend prefers whichever is configured
+   (`ANTHROPIC_API_KEY` wins over Bedrock when both are set):
+   - **Direct Anthropic API** (simplest). Create a key at
+     [console.anthropic.com](https://console.anthropic.com), store it as
+     `ANTHROPIC_API_KEY`. No AWS account relationship to worry about.
+   - **Amazon Bedrock.** Request access to `global.anthropic.claude-sonnet-4-6` in
+     `ap-south-1`. Two auth modes are supported (`BedrockAuthMode` parameter in the
+     CloudFormation stack, step 5): `iam` signs every request with the App Runner
+     instance role's own SigV4 credentials, with no stored key at all — but this only
+     works when Bedrock access lives in the **same** AWS account as the hosting
+     account. If Bedrock tokens are billed on a **different** AWS account than the
+     one hosting this service, use `api_key` (the default): create a Bedrock API key
+     in the Bedrock account and store it as a Secrets Manager secret in the hosting
+     account.
 3. **ElevenLabs.** Create an API key and choose or clone a voice; record both the
    secret key (starts `sk_`, not the key *ID*) and the voice ID.
 4. **Tavily.** Create an API key for the `web_search` agent tool.
 5. **OpenWeather.** Create or rotate an API key.
 6. **Mem0.** Record the platform API key.
 
-## 3. Create Supabase PostgreSQL
+## 3. Database: Amazon RDS for PostgreSQL
 
-Unchanged from before: create the project, copy the shared **session pooler** URL
-(port `5432`, `sslmode=require`), and validate the schema without applying it:
+Default (`DatabaseMode=rds` in step 5): the CloudFormation stack provisions a private
+RDS PostgreSQL instance itself, with no public endpoint. You only need to supply a VPC
+and subnets to put it in — your account's **default VPC** works fine:
+
+```bash
+aws ec2 describe-vpcs --filters Name=isDefault,Values=true --query 'Vpcs[0].VpcId' --output text
+aws ec2 describe-subnets --filters Name=vpc-id,Values=<vpc-id-from-above> \
+  --query 'Subnets[*].SubnetId' --output text
+```
+
+Pick at least two subnet IDs from different Availability Zones. RDS manages its own
+master password in Secrets Manager (`ManageMasterUserPassword: true`) — nothing to
+generate or store by hand, and the stack's `SecretsManagerRead` policy already grants
+the service access to it. The container runs its own migrations on start
+(`RUN_MIGRATIONS_ON_START=1`), since this private subnet is not reachable from GitHub
+Actions.
+
+Alternative (`DatabaseMode=external`): point at any already-running Postgres (e.g.
+Supabase's shared session pooler, port `5432`, `sslmode=require`) with a plain
+`DATABASE_URL` secret instead — unchanged from the original design:
 
 ```bash
 cd backend
@@ -43,19 +68,25 @@ DATABASE_URL='postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER:5432/pos
   uv run alembic upgrade head --sql > /tmp/kishan-saathi-schema.sql
 ```
 
-Do not publish table access through Supabase's anon key; the FastAPI backend is the
-ownership and authorization boundary.
+Either way, never grant a client-facing credential or anon key direct table access; the
+FastAPI backend is the ownership and authorization boundary.
 
 ## 4. Create the AWS resources Secrets Manager will reference
 
 In AWS Secrets Manager (in the account hosting this service), create one plaintext
-secret per value and record its ARN: `DATABASE_URL`, `COGNITO_APP_CLIENT_ID`,
+secret per value and record its ARN: `COGNITO_APP_CLIENT_ID`,
 `AUTH_RATE_LIMIT_HMAC_KEY` (32+ random characters — generate with
 `openssl rand -base64 32`), `OPENWEATHER_API_KEY`, `MEM0_API_KEY`, `TAVILY_API_KEY`,
-`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, and — when `BedrockAuthMode=api_key`
-(the default; required whenever Bedrock billing is a different AWS account than the
-one hosting this service) — `BEDROCK_API_KEY`, created from a Bedrock API key
-generated in whichever account that is.
+`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, and:
+
+- `ANTHROPIC_API_KEY`, if using direct Anthropic — the stack accepts this ARN but it
+  can also be any placeholder secret ARN if you are using Bedrock instead (the app
+  never reads it when `ANTHROPIC_API_KEY` is empty);
+- `BEDROCK_API_KEY`, when `BedrockAuthMode=api_key` (the default) and not using
+  `ANTHROPIC_API_KEY`, created from a Bedrock API key generated in whichever account
+  bills for Bedrock;
+- `DATABASE_URL`, only when `DatabaseMode=external` (skip entirely for the default
+  `DatabaseMode=rds` — RDS creates its own secret for you).
 
 Create an ECR repository named `kishan-saathi-api` in `ap-south-1`.
 
@@ -70,9 +101,11 @@ aws cloudformation deploy \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
     ImageUri=<account>.dkr.ecr.ap-south-1.amazonaws.com/kishan-saathi-api:latest \
-    BedrockAuthMode=api_key \
-    BedrockApiKeySecretArn=<arn-in-the-bedrock-billing-account-or-a-secret-you-created-here-with-that-key> \
-    DatabaseUrlSecretArn=<arn> \
+    DatabaseMode=rds \
+    DatabaseVpcId=<vpc-id> \
+    DatabaseSubnetIds=<subnet-id-1>,<subnet-id-2> \
+    AnthropicApiKeySecretArn=<arn> \
+    BedrockApiKeySecretArn=<any-secret-arn-as-placeholder-when-not-using-bedrock> \
     CognitoAppClientIdSecretArn=<arn> \
     AuthRateLimitHmacKeySecretArn=<arn> \
     OpenWeatherApiKeySecretArn=<arn> \
@@ -83,22 +116,28 @@ aws cloudformation deploy \
     CorsAllowedOrigins='[]'
 ```
 
+Using `DatabaseMode=external` instead, replace the three `Database*` parameters above
+with `DatabaseMode=external DatabaseUrlSecretArn=<arn>`.
+
 The first run needs a real, already-pushed image at `ImageUri` — push one manually
 (`docker build`, `docker push`) before the first `cloudformation deploy`, or run the
 `deploy-aws.yml` GitHub Actions workflow once by hand after the stack exists in a
-minimal state. Record the stack's `ServiceArn` for the next step.
+minimal state. RDS provisioning takes several minutes; `cloudformation deploy` waits
+for it. Record the stack's `ServiceArn` for the next step.
 
 ## 6. Configure the GitHub Actions auto-deploy
 
 In the repository's Actions secrets, set: `AWS_DEPLOY_ROLE_ARN` (an IAM role trusted
 for GitHub OIDC federation, scoped to ECR push + `apprunner:UpdateService` +
-`apprunner:DescribeService` on this one service), `APP_RUNNER_SERVICE_ARN` (from step
-5's output), and `DATABASE_URL` (used only to run Alembic from the runner; the running
-service reads its own copy from Secrets Manager, not from this GitHub secret).
+`apprunner:DescribeService` on this one service) and `APP_RUNNER_SERVICE_ARN` (from
+step 5's output). Only set `DATABASE_URL` too if you used `DatabaseMode=external` — it
+is used solely to run Alembic from the runner, which cannot reach a private
+`DatabaseMode=rds` instance; leave it unset in that case and the workflow skips that
+step, since the container migrates itself on start instead.
 
-From then on, every push to `main` touching `backend/` builds the image, runs
-`alembic upgrade head` against the real database, and updates the App Runner service —
-see `.github/workflows/deploy-aws.yml`.
+From then on, every push to `main` touching `backend/` builds the image, updates the
+App Runner service, and (in `external` mode only) runs `alembic upgrade head` from the
+runner — see `.github/workflows/deploy-aws.yml`.
 
 ## 7. Production acceptance test
 
@@ -113,8 +152,9 @@ Runner service URL (`aws apprunner describe-service ... --query Service.ServiceU
 5. Create a general chat, send a message, confirm `web_search` and the plot weather
    tools are invoked only when relevant, retrieve persisted messages, send a contextual
    follow-up, and delete the chat.
-6. In Supabase, verify the two user messages and two assistant messages belong to that
-   farmer and chat, then verify the deleted chat is inaccessible through the API.
+6. In the database (`psql` against the RDS endpoint, or Supabase's table editor in
+   `external` mode), verify the two user messages and two assistant messages belong to
+   that farmer and chat, then verify the deleted chat is inaccessible through the API.
 7. Upload a multi-image diagnosis case with no plant name and with an optional plant
    name; confirm a Claude-vision assessment returns with a confidence label, and that a
    low-confidence case asks for a retake instead of asserting certainty.

@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     cognito_jwks_max_bytes: int = Field(default=256 * 1024, ge=1024, le=1024 * 1024)
     external_request_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     aws_region: str = "ap-south-1"
+    # Call Claude directly (api.anthropic.com), bypassing Bedrock entirely.
+    # When set, this is preferred over Bedrock everywhere a Claude call is
+    # made (chat, leaf-vision diagnosis, progression comparison): the same
+    # tested orchestration logic runs against either transport unchanged.
+    anthropic_api_key: SecretStr = SecretStr("")
+    anthropic_model_id: str = "claude-sonnet-4-5-20250929"
     bedrock_api_key: SecretStr = SecretStr("")
     # Sign Bedrock requests with the AWS default credential chain (ECS task role,
     # environment, or profile) instead of a Bedrock API key.
@@ -186,7 +192,9 @@ class Settings(BaseSettings):
             raise ValueError("S3_CONFIGURATION_REQUIRED")
         if not self.s3_prefix.replace("-", "").replace("_", "").isalnum():
             raise ValueError("S3_PREFIX_INVALID")
-        if self.leaf_inference_backend == "bedrock_claude" and not self.bedrock_configured:
+        if self.leaf_inference_backend == "bedrock_claude" and not (
+            self.bedrock_configured or self.anthropic_configured
+        ):
             raise ValueError("LEAF_INFERENCE_REQUIRES_BEDROCK")
         if any(origin == "*" for origin in self.cors_allowed_origins):
             raise ValueError("CORS_WILDCARD_FORBIDDEN")
@@ -205,7 +213,7 @@ class Settings(BaseSettings):
                 raise ValueError("PRODUCTION_REQUIRES_COGNITO")
             if len(self.auth_rate_limit_hmac_key.get_secret_value()) < 32:
                 raise ValueError("PRODUCTION_REQUIRES_AUTH_RATE_LIMIT_HMAC_KEY")
-            if not self.bedrock_configured:
+            if not (self.bedrock_configured or self.anthropic_configured):
                 raise ValueError("PRODUCTION_REQUIRES_BEDROCK")
             if not self.openweather_configured:
                 raise ValueError("PRODUCTION_REQUIRES_OPENWEATHER")
@@ -224,12 +232,27 @@ class Settings(BaseSettings):
         return self.bedrock_use_iam or bool(self.bedrock_api_key.get_secret_value().strip())
 
     @property
+    def anthropic_configured(self) -> bool:
+        return bool(self.anthropic_api_key.get_secret_value().strip())
+
+    @property
+    def effective_llm_model_id(self) -> str:
+        """The model id string passed to a Claude call.
+
+        Anthropic's own id when calling Claude directly (no Bedrock involved
+        and no "global."-prefixed Bedrock inference-profile id would mean
+        anything to it), else Bedrock's model id.
+        """
+
+        return self.anthropic_model_id if self.anthropic_configured else self.bedrock_model_id
+
+    @property
     def s3_configured(self) -> bool:
         return bool(self.s3_bucket.strip() and self.s3_region.strip())
 
     @property
     def effective_leaf_inference_model_id(self) -> str:
-        return self.leaf_inference_model_id.strip() or self.bedrock_model_id
+        return self.leaf_inference_model_id.strip() or self.effective_llm_model_id
 
     @property
     def openweather_configured(self) -> bool:

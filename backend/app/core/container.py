@@ -1,12 +1,14 @@
 """Startup dependency container and provider/plugin bindings."""
 
 from app.core.config import Settings
+from app.integrations.anthropic.client import AnthropicDirectClient
 from app.integrations.audio.elevenlabs import ElevenLabsAudioProvider
 from app.integrations.audio.provider import AudioProvider, UnavailableAudioProvider
 from app.integrations.auth.accounts import AccountAuthProvider, UnavailableAccountAuthProvider
 from app.integrations.auth.cognito import CognitoAuthProvider
 from app.integrations.auth.cognito_accounts import CognitoAccountAuthProvider
 from app.integrations.auth.provider import AuthProvider, UnavailableAuthProvider
+from app.integrations.bedrock.client import BedrockConverseClient, ConverseTransport
 from app.integrations.geocoding.open_meteo import OpenMeteoGeocodingProvider
 from app.integrations.geocoding.provider import GeocodingProvider
 from app.integrations.inference.bedrock_claude import BedrockClaudeLeafInferenceProvider
@@ -59,6 +61,18 @@ def build_object_storage(settings: Settings) -> ObjectStorageProvider:
     return LocalObjectStorage(settings.local_storage_path)
 
 
+def _claude_transport(settings: Settings) -> ConverseTransport:
+    """Prefer calling Claude directly over Bedrock whenever it is configured.
+
+    Both implement the same :class:`ConverseTransport` contract, so every
+    caller below is unchanged by which one it receives.
+    """
+
+    if settings.anthropic_configured:
+        return AnthropicDirectClient(settings)
+    return BedrockConverseClient(settings)
+
+
 def build_leaf_inference_provider(settings: Settings) -> LeafInferenceProvider:
     """Select the vision classifier plugin, or fail honestly if none is configured.
 
@@ -67,15 +81,19 @@ def build_leaf_inference_provider(settings: Settings) -> LeafInferenceProvider:
     needed anywhere in the codebase once an evaluated model is ready.
     """
 
-    if settings.leaf_inference_backend == "bedrock_claude" and settings.bedrock_configured:
-        return BedrockClaudeLeafInferenceProvider(settings)
+    if settings.leaf_inference_backend == "bedrock_claude" and (
+        settings.bedrock_configured or settings.anthropic_configured
+    ):
+        return BedrockClaudeLeafInferenceProvider(settings, client=_claude_transport(settings))
     return UnavailableLeafInferenceProvider()
 
 
 def build_llm_provider(settings: Settings, usage_sink: AIUsageSink | None = None) -> LLMProvider:
-    if not settings.bedrock_configured:
+    if not (settings.bedrock_configured or settings.anthropic_configured):
         return UnavailableLLMProvider()
-    return BedrockConverseProvider(settings, usage_sink=usage_sink)
+    return BedrockConverseProvider(
+        settings, client=_claude_transport(settings), usage_sink=usage_sink
+    )
 
 
 def build_memory_provider(settings: Settings) -> MemoryProvider:
@@ -85,11 +103,11 @@ def build_memory_provider(settings: Settings) -> MemoryProvider:
 
 
 def build_progression_provider(settings: Settings) -> ProgressionProvider:
-    """Bind visual comparison only when Bedrock is configured."""
+    """Bind visual comparison only when a Claude transport is configured."""
 
-    if not settings.bedrock_configured:
+    if not (settings.bedrock_configured or settings.anthropic_configured):
         return UnavailableProgressionProvider()
-    return BedrockProgressionProvider(settings)
+    return BedrockProgressionProvider(settings, client=_claude_transport(settings))
 
 
 def build_audio_provider(settings: Settings) -> AudioProvider:

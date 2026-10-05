@@ -9,18 +9,22 @@ their routes, schemas, services, repositories, and models. External providers si
 integration boundaries:
 
 - Amazon Cognito validates access tokens and manages the account lifecycle.
-- Amazon Bedrock Converse generates structured chat replies, titles, routing decisions,
-  canonical-memory candidates, leaf-diagnosis classification, and non-diagnostic progression
-  comparisons — all through Claude's vision and text capability. Both are provider *plugins*
-  behind typed protocols (`LeafInferenceProvider`, `ProgressionProvider`): an evaluated trained
-  checkpoint can replace either later by adding one new class, with no other code changes.
-  Production signs every request with the caller's IAM identity (`BEDROCK_USE_IAM=true`, SigV4)
-  when Bedrock access is in the same AWS account as the hosting account — otherwise (the default,
-  whenever Bedrock billing is a separate AWS account) it reads a Bedrock API key from Secrets
-  Manager instead, since IAM/SigV4 auth only grants access within one account.
-- Supabase PostgreSQL stores profiles, farms, plots, crop cycles, diagnoses, chat history,
-  reminders, weather snapshots, memory records, activity timelines, reports, cleanup jobs, and
-  provider-usage events.
+- Claude generates structured chat replies, titles, routing decisions, canonical-memory
+  candidates, leaf-diagnosis classification, and non-diagnostic progression comparisons — all
+  through Claude's vision and text capability, called either directly (`ANTHROPIC_API_KEY`,
+  simplest) or through Amazon Bedrock Converse. Both leaf diagnosis and progression comparison
+  are provider *plugins* behind typed protocols (`LeafInferenceProvider`, `ProgressionProvider`):
+  an evaluated trained checkpoint can replace either later by adding one new class, with no other
+  code changes. The transport itself is also swappable behind one typed protocol
+  (`ConverseTransport`): when `ANTHROPIC_API_KEY` is set it is preferred everywhere over Bedrock,
+  with identical orchestration either way. On Bedrock, production signs every request with the
+  caller's IAM identity (`BEDROCK_USE_IAM=true`, SigV4) when Bedrock access is in the same AWS
+  account as the hosting account — otherwise it reads a Bedrock API key from Secrets Manager
+  instead, since IAM/SigV4 auth only grants access within one account.
+- Amazon RDS for PostgreSQL (private, reached only through an App Runner VPC Connector) stores
+  profiles, farms, plots, crop cycles, diagnoses, chat history, reminders, weather snapshots,
+  memory records, activity timelines, reports, cleanup jobs, and provider-usage events. Any other
+  already-running Postgres (e.g. Supabase) is also supported as a drop-in alternative.
 - Amazon S3 stores private, server-side-encrypted, owner-scoped diagnosis and activity images.
   The backend is the only thing that ever talks to the bucket; images are read and written
   through FastAPI, never via a client-facing signed URL or bucket credential.
@@ -57,7 +61,7 @@ The API exposes OpenAPI at `/docs`, liveness at `/health/live`, and database-bac
 | App | `APP_ENV=production`, `DEBUG=false`, `AUTH_RATE_LIMIT_HMAC_KEY` |
 | Database | `DATABASE_URL` with TLS, pool size and timeout settings |
 | Cognito | `COGNITO_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` |
-| Bedrock | `BEDROCK_MODEL_ID`, `BEDROCK_REGION`, and either `BEDROCK_USE_IAM=true` (Bedrock in the same AWS account) or `BEDROCK_API_KEY` (Bedrock billed on a different account — the common case) |
+| Claude | Either `ANTHROPIC_API_KEY` (calls Claude directly, preferred when set) or Bedrock: `BEDROCK_MODEL_ID`, `BEDROCK_REGION`, and either `BEDROCK_USE_IAM=true` (Bedrock in the same AWS account) or `BEDROCK_API_KEY` (Bedrock billed on a different account) |
 | Leaf vision | `LEAF_INFERENCE_BACKEND=bedrock_claude` (swap to a trained-model backend later without touching other code) |
 | S3 storage | `STORAGE_BACKEND=s3`, `S3_BUCKET`, `S3_REGION` (defaults to `AWS_REGION`), optional `S3_KMS_KEY_ID` |
 | Weather | `OPENWEATHER_API_KEY`; Open-Meteo needs no key for the configured APIs |
@@ -69,7 +73,7 @@ The API exposes OpenAPI at `/docs`, liveness at `/health/live`, and database-bac
 See [.env.example](.env.example) for every setting and safe defaults. Never commit a populated
 `.env` file.
 
-### Supabase PostgreSQL
+### Chat streaming
 
 Chat sends execute directly on the request path. The mobile client uses
 `POST /api/v1/chats/{chat_id}/messages/stream` and renders NDJSON token events
@@ -78,23 +82,30 @@ contract for non-streaming clients. There is no chat worker, polling contract,
 or queue fallback. Completed sends are persisted atomically, and the same
 idempotency key replays the stored result without duplicating messages.
 
-AWS App Runner does not provide IPv6 database egress, so use the Supabase shared **session
-pooler** URL on port `5432`, append `sslmode=require`, and store it in AWS Secrets Manager as the
-`DATABASE_URL` the App Runner service reads. Settings normalize Supabase's `postgres://` or
-`postgresql://` scheme to SQLAlchemy's asyncpg dialect and translate `sslmode` to the asyncpg
-`ssl` parameter. A component form (`DATABASE_HOST`/`DATABASE_PORT`/`DATABASE_NAME`/`DATABASE_USER`/
-`DATABASE_PASSWORD`) is also accepted, for an Amazon RDS deployment that injects its managed
-password from Secrets Manager instead of a full URL.
+### Database: Amazon RDS for PostgreSQL
 
-Alembic remains the schema authority:
+The default, `infra/aws/apprunner.cfn.yaml` with `DatabaseMode=rds` (the default), provisions a
+private RDS PostgreSQL instance with no public endpoint. App Runner reaches it only through an
+`AWS::AppRunner::VpcConnector` in the same VPC, and RDS's own `ManageMasterUserPassword` feature
+owns the master password in Secrets Manager — nothing to generate or store by hand. The
+container migrates itself on start (`RUN_MIGRATIONS_ON_START=1`) because that private subnet is
+not reachable from the GitHub Actions runner; `DATABASE_HOST`/`DATABASE_PORT`/`DATABASE_NAME` are
+plain env vars and `DATABASE_USER`/`DATABASE_PASSWORD` are injected from the RDS-managed secret.
+
+`DatabaseMode=external` keeps the alternative path for anyone who already has a running Postgres
+elsewhere (e.g. Supabase): pass a full `DATABASE_URL` secret ARN instead, reachable over the
+public internet; migrations then run from the GitHub Actions workflow as before:
 
 ```bash
 DATABASE_URL='postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER:5432/postgres?sslmode=require' \
   uv run alembic upgrade head
 ```
 
-The mobile app must not connect to these tables with the database password. Keep Supabase Data
-API access denied unless explicit RLS policies are designed and tested later.
+Settings normalize a plain `postgres://` or `postgresql://` URL to SQLAlchemy's asyncpg dialect
+and translate `sslmode` to the asyncpg `ssl` parameter either way.
+
+The mobile app must never connect to this database directly with a database credential; it only
+ever talks to the FastAPI backend.
 
 The authenticated smoke scripts accept credentials only through environment variables and never
 print tokens or chat content.
@@ -189,7 +200,7 @@ Render Blueprint this project used before. Follow
   (record → transcribe → reply → speak) does not need this and is fully implemented.
 - Leaf diagnosis and the progression comparison both currently run on Claude vision rather than
   an evaluated trained checkpoint; see "Amazon Bedrock" above for how to replace either later.
-- A live deployment cannot be fully verified until Supabase, Cognito app client, AWS Bedrock
+- A live deployment cannot be fully verified until the database, Cognito app client, Claude
   access, and the optional provider keys are all genuinely valid credentials you control. See
   `docs/ENDPOINT_TEST_REPORT.md` for the exact verified/unverified split as of its last run, and
   rotate any credential that was ever pasted into a chat or shared outside a secrets manager.

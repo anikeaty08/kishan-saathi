@@ -55,7 +55,13 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v3
 
+      # Only for DatabaseMode=external (e.g. Supabase): a database reachable
+      # from the public internet. DatabaseMode=rds puts Postgres in a private
+      # subnet this runner cannot reach; the container migrates itself on
+      # start instead (RUN_MIGRATIONS_ON_START=1, see docker-entrypoint.sh).
+      # Leave the DATABASE_URL repository secret unset to skip this step.
       - name: Run database migrations
+        if: ${{ secrets.DATABASE_URL != '' }}
         working-directory: backend
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

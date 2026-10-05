@@ -27,7 +27,7 @@ class LLMRouter:
     """Map typed tasks to configuration-owned model policies."""
 
     def __init__(self, provider: LLMProvider, settings: Settings) -> None:
-        configured = ModelPolicy(settings.bedrock_model_id)
+        configured = ModelPolicy(settings.effective_llm_model_id)
         self._provider = provider
         self._policies = {
             LLMTask.TITLE: configured,

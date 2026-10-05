@@ -4,7 +4,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import quote
 
 import httpx
@@ -38,6 +38,22 @@ class BedrockResponse:
     payload: dict[str, Any]
     request_id: str
     request_count: int
+
+
+class ConverseTransport(Protocol):
+    """Structural contract every Claude transport in this codebase satisfies.
+
+    ``BedrockConverseClient`` (below) and
+    :class:`app.integrations.anthropic.client.AnthropicDirectClient` both
+    implement this; every LLM/vision provider accepts either one
+    interchangeably, so the same tested orchestration logic (structured
+    outputs, the tool loop, retries, safety review) runs unchanged against
+    Bedrock or against Claude directly.
+    """
+
+    async def converse(self, *, model_id: str, body: dict[str, Any]) -> BedrockResponse: ...
+
+    async def close(self) -> None: ...
 
 
 class BedrockConverseClient:

@@ -23,6 +23,7 @@ from app.integrations.bedrock.client import (
     BedrockConverseClient,
     BedrockFailure,
     BedrockFailureKind,
+    ConverseTransport,
 )
 from app.integrations.bedrock.schema import structured_output_config
 from app.integrations.inference.plantwild_manifest import (
@@ -102,7 +103,7 @@ class BedrockClaudeLeafInferenceProvider:
         self,
         settings: Settings,
         *,
-        client: BedrockConverseClient | None = None,
+        client: ConverseTransport | None = None,
     ) -> None:
         self._client = client or BedrockConverseClient(settings)
         self._model = settings.effective_leaf_inference_model_id

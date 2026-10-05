@@ -1,19 +1,18 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Kishan Saathi backend on AWS App Runner: one container, pulled from Amazon
-  ECR, reading the private image bucket, and calling Bedrock either via its
-  own IAM instance role (BedrockAuthMode=iam, no stored key — only correct
-  when Bedrock access lives in this SAME AWS account) or a Bedrock API key
-  from Secrets Manager (BedrockAuthMode=api_key — the right choice whenever
-  the account paying for Bedrock tokens is different from the account
-  hosting this service, since a plain API key needs no cross-account IAM
-  role trust). This is the AWS equivalent of the old Render Blueprint: push
-  to main builds and pushes an image (see .github/workflows/deploy-aws.yml),
-  which then deploys here. Secrets (DATABASE_URL, COGNITO_APP_CLIENT_ID,
-  BEDROCK_API_KEY, ELEVENLABS_API_KEY, TAVILY_API_KEY, MEM0_API_KEY,
-  OPENWEATHER_API_KEY, AUTH_RATE_LIMIT_HMAC_KEY) are never set here as plain
-  values; create them in AWS Secrets Manager first and pass their ARNs as
-  parameters.
+  Kishan Saathi backend on AWS App Runner: one container from Amazon ECR,
+  reading the private image bucket, and calling Claude either directly
+  (ANTHROPIC_API_KEY) or via Bedrock (IAM SigV4 same-account, or a Bedrock
+  API key from Secrets Manager cross-account). The database is Amazon RDS
+  for PostgreSQL by default (DatabaseMode=rds), reached through a VPC
+  Connector with no public endpoint; the container migrates itself on start
+  since that subnet is not reachable from GitHub Actions.
+  DatabaseMode=external instead points at any already-running Postgres
+  (e.g. Supabase) over the internet. AWS equivalent of the old Render
+  Blueprint: push to main builds an image (.github/workflows/deploy-aws.yml)
+  which deploys here. Secrets are never set as plain values; create them in
+  Secrets Manager first (RDS's own master-user secret is created for you)
+  and pass ARNs as parameters.
 
 Parameters:
   ImageUri:
@@ -44,7 +43,16 @@ Parameters:
       Secrets Manager ARN for the Bedrock API key. Required in api_key mode.
       In iam mode this value is never read by the app, so pass any existing
       secret ARN (e.g. the same one as AuthRateLimitHmacKeySecretArn) as a
-      harmless placeholder.
+      harmless placeholder. Irrelevant (but still required by this
+      template) when ANTHROPIC_API_KEY is used instead of Bedrock — same
+      placeholder rule applies.
+  AnthropicApiKeySecretArn:
+    Type: String
+    Default: ""
+    Description: >
+      Secrets Manager ARN for a direct Anthropic API key (api.anthropic.com),
+      used instead of Bedrock for every Claude call when set. Leave blank to
+      use Bedrock only.
   CognitoRegion:
     Type: String
     Default: ap-northeast-1
@@ -63,9 +71,53 @@ Parameters:
     Type: String
     Default: "2 GB"
     AllowedValues: ["0.5 GB", "1 GB", "2 GB", "3 GB", "4 GB", "6 GB", "8 GB", "10 GB", "12 GB"]
+  DatabaseMode:
+    Type: String
+    AllowedValues: ["rds", "external"]
+    Default: rds
+    Description: >
+      "rds" (default) provisions a private Amazon RDS PostgreSQL instance
+      reachable only from this service through a VPC Connector; the
+      container runs its own migrations on start. "external" instead reads
+      a full DATABASE_URL from Secrets Manager for an already-running
+      Postgres elsewhere (e.g. Supabase), unchanged from the original
+      design, and migrations run from the GitHub Actions workflow.
+  DatabaseVpcId:
+    Type: String
+    Default: ""
+    Description: Required when DatabaseMode=rds. Your account's VPC id (the default VPC is fine).
+  DatabaseSubnetIds:
+    Type: CommaDelimitedList
+    Default: ""
+    Description: >
+      Required when DatabaseMode=rds. At least two subnet ids in
+      DatabaseVpcId, in different Availability Zones.
+  DatabaseInstanceClass:
+    Type: String
+    Default: db.t3.micro
+    Description: Only used when DatabaseMode=rds.
+  DatabaseAllocatedStorageGb:
+    Type: Number
+    Default: 20
+    MinValue: 20
+    Description: Only used when DatabaseMode=rds.
+  DatabaseEngineVersion:
+    Type: String
+    Default: ""
+    Description: >
+      Only used when DatabaseMode=rds. Leave blank to use the AWS-default
+      PostgreSQL version for the region at creation time.
+  DatabaseDeletionProtection:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: >
+      Only used when DatabaseMode=rds. Set to "true" once the deployment is
+      confirmed stable; CloudFormation cannot delete a protected instance.
   DatabaseUrlSecretArn:
     Type: String
-    Description: Secrets Manager ARN holding the Supabase session-pooler DATABASE_URL.
+    Default: ""
+    Description: Only used when DatabaseMode=external. Secrets Manager ARN holding the full DATABASE_URL.
   CognitoAppClientIdSecretArn:
     Type: String
   AuthRateLimitHmacKeySecretArn:
@@ -83,6 +135,9 @@ Parameters:
 
 Conditions:
   BedrockIamMode: !Equals [!Ref BedrockAuthMode, "iam"]
+  UseRds: !Equals [!Ref DatabaseMode, "rds"]
+  HasEngineVersion: !Not [!Equals [!Ref DatabaseEngineVersion, ""]]
+  HasAnthropicKey: !Not [!Equals [!Ref AnthropicApiKeySecretArn, ""]]
 
 Resources:
   PrivateImageBucket:
@@ -104,6 +159,70 @@ Resources:
           - ObjectOwnership: BucketOwnerEnforced
       VersioningConfiguration:
         Status: Enabled
+
+  # --- RDS PostgreSQL (DatabaseMode=rds only) ---------------------------
+
+  AppRunnerEgressSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: UseRds
+    Properties:
+      GroupDescription: Egress identity for the App Runner VPC Connector reaching RDS.
+      VpcId: !Ref DatabaseVpcId
+      SecurityGroupEgress:
+        - IpProtocol: "-1"
+          CidrIp: 0.0.0.0/0
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: UseRds
+    Properties:
+      GroupDescription: Allows PostgreSQL only from the App Runner VPC Connector.
+      VpcId: !Ref DatabaseVpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref AppRunnerEgressSecurityGroup
+
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Condition: UseRds
+    Properties:
+      DBSubnetGroupDescription: Subnets for the private Kishan Saathi RDS instance.
+      SubnetIds: !Ref DatabaseSubnetIds
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    Condition: UseRds
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: !If [HasEngineVersion, !Ref DatabaseEngineVersion, !Ref "AWS::NoValue"]
+      DBInstanceClass: !Ref DatabaseInstanceClass
+      AllocatedStorage: !Ref DatabaseAllocatedStorageGb
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: krishisathi
+      MasterUsername: krishisathi
+      ManageMasterUserPassword: true
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      VPCSecurityGroups:
+        - !Ref DatabaseSecurityGroup
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 7
+      DeletionProtection: !Ref DatabaseDeletionProtection
+
+  AppRunnerVpcConnector:
+    Type: AWS::AppRunner::VpcConnector
+    Condition: UseRds
+    Properties:
+      Subnets: !Ref DatabaseSubnetIds
+      SecurityGroups:
+        - !Ref AppRunnerEgressSecurityGroup
+
+  # -----------------------------------------------------------------------
 
   EcrAccessRole:
     Type: AWS::IAM::Role
@@ -170,15 +289,28 @@ Resources:
               - Effect: Allow
                 Action: secretsmanager:GetSecretValue
                 Resource:
-                  - !Ref BedrockApiKeySecretArn
-                  - !Ref DatabaseUrlSecretArn
-                  - !Ref CognitoAppClientIdSecretArn
-                  - !Ref AuthRateLimitHmacKeySecretArn
-                  - !Ref OpenWeatherApiKeySecretArn
-                  - !Ref Mem0ApiKeySecretArn
-                  - !Ref TavilyApiKeySecretArn
-                  - !Ref ElevenLabsApiKeySecretArn
-                  - !Ref ElevenLabsVoiceIdSecretArn
+                  !If
+                    - UseRds
+                    - - !Ref BedrockApiKeySecretArn
+                      - !If [HasAnthropicKey, !Ref AnthropicApiKeySecretArn, !Ref AWS::NoValue]
+                      - !GetAtt Database.MasterUserSecret.SecretArn
+                      - !Ref CognitoAppClientIdSecretArn
+                      - !Ref AuthRateLimitHmacKeySecretArn
+                      - !Ref OpenWeatherApiKeySecretArn
+                      - !Ref Mem0ApiKeySecretArn
+                      - !Ref TavilyApiKeySecretArn
+                      - !Ref ElevenLabsApiKeySecretArn
+                      - !Ref ElevenLabsVoiceIdSecretArn
+                    - - !Ref BedrockApiKeySecretArn
+                      - !If [HasAnthropicKey, !Ref AnthropicApiKeySecretArn, !Ref AWS::NoValue]
+                      - !Ref DatabaseUrlSecretArn
+                      - !Ref CognitoAppClientIdSecretArn
+                      - !Ref AuthRateLimitHmacKeySecretArn
+                      - !Ref OpenWeatherApiKeySecretArn
+                      - !Ref Mem0ApiKeySecretArn
+                      - !Ref TavilyApiKeySecretArn
+                      - !Ref ElevenLabsApiKeySecretArn
+                      - !Ref ElevenLabsVoiceIdSecretArn
 
   Service:
     Type: AWS::AppRunner::Service
@@ -194,59 +326,138 @@ Resources:
           ImageConfiguration:
             Port: "8000"
             RuntimeEnvironmentVariables:
-              - Name: APP_ENV
-                Value: production
-              - Name: DEBUG
-                Value: "false"
-              - Name: LOG_LEVEL
-                Value: INFO
-              - Name: PORT
-                Value: "8000"
-              - Name: COGNITO_REGION
-                Value: !Ref CognitoRegion
-              - Name: COGNITO_USER_POOL_ID
-                Value: !Ref CognitoUserPoolId
-              - Name: BEDROCK_REGION
-                Value: !Ref BedrockRegion
-              - Name: BEDROCK_MODEL_ID
-                Value: !Ref BedrockModelId
-              - Name: BEDROCK_USE_IAM
-                Value: !If [BedrockIamMode, "true", "false"]
-              - Name: LEAF_INFERENCE_BACKEND
-                Value: bedrock_claude
-              - Name: STORAGE_BACKEND
-                Value: s3
-              - Name: S3_BUCKET
-                Value: !Ref PrivateImageBucket
-              - Name: S3_REGION
-                Value: !Ref AWS::Region
-              - Name: S3_PREFIX
-                Value: kishan-saathi-private
-              - Name: CORS_ALLOWED_ORIGINS
-                Value: !Ref CorsAllowedOrigins
+              !If
+                - UseRds
+                - - Name: APP_ENV
+                    Value: production
+                  - Name: DEBUG
+                    Value: "false"
+                  - Name: LOG_LEVEL
+                    Value: INFO
+                  - Name: PORT
+                    Value: "8000"
+                  - Name: COGNITO_REGION
+                    Value: !Ref CognitoRegion
+                  - Name: COGNITO_USER_POOL_ID
+                    Value: !Ref CognitoUserPoolId
+                  - Name: BEDROCK_REGION
+                    Value: !Ref BedrockRegion
+                  - Name: BEDROCK_MODEL_ID
+                    Value: !Ref BedrockModelId
+                  - Name: BEDROCK_USE_IAM
+                    Value: !If [BedrockIamMode, "true", "false"]
+                  - Name: LEAF_INFERENCE_BACKEND
+                    Value: bedrock_claude
+                  - Name: STORAGE_BACKEND
+                    Value: s3
+                  - Name: S3_BUCKET
+                    Value: !Ref PrivateImageBucket
+                  - Name: S3_REGION
+                    Value: !Ref AWS::Region
+                  - Name: S3_PREFIX
+                    Value: kishan-saathi-private
+                  - Name: CORS_ALLOWED_ORIGINS
+                    Value: !Ref CorsAllowedOrigins
+                  - Name: RUN_MIGRATIONS_ON_START
+                    Value: "1"
+                  - Name: DATABASE_HOST
+                    Value: !GetAtt Database.Endpoint.Address
+                  - Name: DATABASE_PORT
+                    Value: !GetAtt Database.Endpoint.Port
+                  - Name: DATABASE_NAME
+                    Value: krishisathi
+                - - Name: APP_ENV
+                    Value: production
+                  - Name: DEBUG
+                    Value: "false"
+                  - Name: LOG_LEVEL
+                    Value: INFO
+                  - Name: PORT
+                    Value: "8000"
+                  - Name: COGNITO_REGION
+                    Value: !Ref CognitoRegion
+                  - Name: COGNITO_USER_POOL_ID
+                    Value: !Ref CognitoUserPoolId
+                  - Name: BEDROCK_REGION
+                    Value: !Ref BedrockRegion
+                  - Name: BEDROCK_MODEL_ID
+                    Value: !Ref BedrockModelId
+                  - Name: BEDROCK_USE_IAM
+                    Value: !If [BedrockIamMode, "true", "false"]
+                  - Name: LEAF_INFERENCE_BACKEND
+                    Value: bedrock_claude
+                  - Name: STORAGE_BACKEND
+                    Value: s3
+                  - Name: S3_BUCKET
+                    Value: !Ref PrivateImageBucket
+                  - Name: S3_REGION
+                    Value: !Ref AWS::Region
+                  - Name: S3_PREFIX
+                    Value: kishan-saathi-private
+                  - Name: CORS_ALLOWED_ORIGINS
+                    Value: !Ref CorsAllowedOrigins
             RuntimeEnvironmentSecrets:
-              - Name: BEDROCK_API_KEY
-                Value: !Ref BedrockApiKeySecretArn
-              - Name: DATABASE_URL
-                Value: !Ref DatabaseUrlSecretArn
-              - Name: COGNITO_APP_CLIENT_ID
-                Value: !Ref CognitoAppClientIdSecretArn
-              - Name: AUTH_RATE_LIMIT_HMAC_KEY
-                Value: !Ref AuthRateLimitHmacKeySecretArn
-              - Name: OPENWEATHER_API_KEY
-                Value: !Ref OpenWeatherApiKeySecretArn
-              - Name: MEM0_API_KEY
-                Value: !Ref Mem0ApiKeySecretArn
-              - Name: TAVILY_API_KEY
-                Value: !Ref TavilyApiKeySecretArn
-              - Name: ELEVENLABS_API_KEY
-                Value: !Ref ElevenLabsApiKeySecretArn
-              - Name: ELEVENLABS_VOICE_ID
-                Value: !Ref ElevenLabsVoiceIdSecretArn
+              !If
+                - UseRds
+                - - Name: BEDROCK_API_KEY
+                    Value: !Ref BedrockApiKeySecretArn
+                  - !If
+                      - HasAnthropicKey
+                      - Name: ANTHROPIC_API_KEY
+                        Value: !Ref AnthropicApiKeySecretArn
+                      - !Ref AWS::NoValue
+                  - Name: DATABASE_USER
+                    Value: !Sub "${Database.MasterUserSecret.SecretArn}:username::"
+                  - Name: DATABASE_PASSWORD
+                    Value: !Sub "${Database.MasterUserSecret.SecretArn}:password::"
+                  - Name: COGNITO_APP_CLIENT_ID
+                    Value: !Ref CognitoAppClientIdSecretArn
+                  - Name: AUTH_RATE_LIMIT_HMAC_KEY
+                    Value: !Ref AuthRateLimitHmacKeySecretArn
+                  - Name: OPENWEATHER_API_KEY
+                    Value: !Ref OpenWeatherApiKeySecretArn
+                  - Name: MEM0_API_KEY
+                    Value: !Ref Mem0ApiKeySecretArn
+                  - Name: TAVILY_API_KEY
+                    Value: !Ref TavilyApiKeySecretArn
+                  - Name: ELEVENLABS_API_KEY
+                    Value: !Ref ElevenLabsApiKeySecretArn
+                  - Name: ELEVENLABS_VOICE_ID
+                    Value: !Ref ElevenLabsVoiceIdSecretArn
+                - - Name: BEDROCK_API_KEY
+                    Value: !Ref BedrockApiKeySecretArn
+                  - !If
+                      - HasAnthropicKey
+                      - Name: ANTHROPIC_API_KEY
+                        Value: !Ref AnthropicApiKeySecretArn
+                      - !Ref AWS::NoValue
+                  - Name: DATABASE_URL
+                    Value: !Ref DatabaseUrlSecretArn
+                  - Name: COGNITO_APP_CLIENT_ID
+                    Value: !Ref CognitoAppClientIdSecretArn
+                  - Name: AUTH_RATE_LIMIT_HMAC_KEY
+                    Value: !Ref AuthRateLimitHmacKeySecretArn
+                  - Name: OPENWEATHER_API_KEY
+                    Value: !Ref OpenWeatherApiKeySecretArn
+                  - Name: MEM0_API_KEY
+                    Value: !Ref Mem0ApiKeySecretArn
+                  - Name: TAVILY_API_KEY
+                    Value: !Ref TavilyApiKeySecretArn
+                  - Name: ELEVENLABS_API_KEY
+                    Value: !Ref ElevenLabsApiKeySecretArn
+                  - Name: ELEVENLABS_VOICE_ID
+                    Value: !Ref ElevenLabsVoiceIdSecretArn
       InstanceConfiguration:
         Cpu: !Ref Cpu
         Memory: !Ref Memory
         InstanceRoleArn: !GetAtt InstanceRole.Arn
+      NetworkConfiguration:
+        !If
+          - UseRds
+          - EgressConfiguration:
+              EgressType: VPC
+              VpcConnectorArn: !GetAtt AppRunnerVpcConnector.VpcConnectorArn
+          - !Ref AWS::NoValue
       HealthCheckConfiguration:
         Protocol: HTTP
         Path: /health/ready
@@ -263,3 +474,11 @@ Outputs:
     Value: !Ref PrivateImageBucket
   InstanceRoleArn:
     Value: !GetAtt InstanceRole.Arn
+  DatabaseMasterSecretArn:
+    Description: Only present when DatabaseMode=rds; the RDS-managed master-user secret.
+    Condition: UseRds
+    Value: !GetAtt Database.MasterUserSecret.SecretArn
+  DatabaseEndpoint:
+    Description: Only present when DatabaseMode=rds.
+    Condition: UseRds
+    Value: !GetAtt Database.Endpoint.Address

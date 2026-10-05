@@ -12,6 +12,7 @@ from app.integrations.bedrock.client import (
     BedrockConverseClient,
     BedrockFailure,
     BedrockFailureKind,
+    ConverseTransport,
 )
 from app.integrations.bedrock.schema import structured_output_config
 from app.integrations.progression.provider import (
@@ -46,10 +47,10 @@ class BedrockProgressionProvider(ProgressionProvider):
         self,
         settings: Settings,
         *,
-        client: BedrockConverseClient | None = None,
+        client: ConverseTransport | None = None,
     ) -> None:
         self._client = client or BedrockConverseClient(settings)
-        self._model = settings.bedrock_model_id
+        self._model = settings.effective_llm_model_id
 
     async def compare(self, request: ProgressionRequest) -> ProgressionResult:
         content: list[dict[str, Any]] = [

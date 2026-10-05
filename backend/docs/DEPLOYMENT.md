@@ -1,90 +1,185 @@
-# Supabase and Render Deployment Runbook
+# AWS Deployment Runbook
 
-This runbook is intentionally ordered so secrets never enter Git and a failed dependency cannot
-produce a deceptively healthy deployment.
+The backend runs as one Docker container on AWS App Runner, pulling the image from
+Amazon ECR. A push to `main` builds and pushes the image, runs the database migration
+(from the container itself on start for the default private-RDS setup, or from this
+workflow for an external database), then updates the App Runner service — the AWS
+equivalent of the old Render Blueprint's auto-deploy. This runbook is ordered so
+secrets never enter Git and a failed dependency cannot produce a deceptively healthy
+deployment.
 
-## 1. Rotate disclosed credentials
+## 1. Rotate any credential that was ever pasted into chat or committed
 
-Rotate the Bedrock and Mem0 API keys that were pasted into chat. Use only the replacement values
-in local `.env` files and Render secret fields. Do not reuse the disclosed values in production.
+Any key that has been shared outside AWS Secrets Manager (Anthropic, Bedrock, Mem0,
+ElevenLabs, Tavily, OpenWeather) must be rotated before production use. Use only the
+replacement values below.
 
 ## 2. Complete provider prerequisites
 
-1. In Cognito, locate the app client for pool `ap-northeast-1_2tJtNxZbb`. Enable
-   `USER_PASSWORD_AUTH` and refresh-token auth, and record the app client ID. Do not create a client
-   secret for a mobile public client.
-2. In Bedrock, ensure the replacement key can invoke
-   `global.anthropic.claude-sonnet-4-6` from `ap-south-1`.
-3. Create a Cloudinary product environment and record its cloud name, API key, and API secret.
-4. Create or rotate an OpenWeather API key and wait for provider activation if required.
-5. Record the replacement Mem0 key.
+1. **Cognito.** Locate the app client for pool `ap-northeast-1_2tJtNxZbb`. Enable
+   `USER_PASSWORD_AUTH` and refresh-token auth, and record the app client ID. Do not
+   create a client secret for a mobile public client.
+2. **Claude.** Either works; the backend prefers whichever is configured
+   (`ANTHROPIC_API_KEY` wins over Bedrock when both are set):
+   - **Direct Anthropic API** (simplest). Create a key at
+     [console.anthropic.com](https://console.anthropic.com), store it as
+     `ANTHROPIC_API_KEY`. No AWS account relationship to worry about.
+   - **Amazon Bedrock.** Request access to `global.anthropic.claude-sonnet-4-6` in
+     `ap-south-1`. Two auth modes are supported (`BedrockAuthMode` parameter in the
+     CloudFormation stack, step 5): `iam` signs every request with the App Runner
+     instance role's own SigV4 credentials, with no stored key at all — but this only
+     works when Bedrock access lives in the **same** AWS account as the hosting
+     account. If Bedrock tokens are billed on a **different** AWS account than the
+     one hosting this service, use `api_key` (the default): create a Bedrock API key
+     in the Bedrock account and store it as a Secrets Manager secret in the hosting
+     account.
+3. **ElevenLabs.** Create an API key and choose or clone a voice; record both the
+   secret key (starts `sk_`, not the key *ID*) and the voice ID.
+4. **Tavily.** Create an API key for the `web_search` agent tool.
+5. **OpenWeather.** Create or rotate an API key.
+6. **Mem0.** Record the platform API key.
 
-## 3. Create Supabase PostgreSQL
+## 3. Database: Amazon RDS for PostgreSQL
 
-1. Create a Supabase project in the closest practical region.
-2. In **Connect**, copy the shared **Session pooler** URL (port `5432`). Render is IPv4-only; do
-   not use the default IPv6 direct endpoint unless the Supabase IPv4 add-on is enabled.
-3. Percent-encode reserved characters in the database password.
-4. Append `sslmode=require`.
-5. From a trusted machine, validate the schema without applying it:
+Default (`DatabaseMode=rds` in step 5): the CloudFormation stack provisions a private
+RDS PostgreSQL instance itself, with no public endpoint. You only need to supply a VPC
+and subnets to put it in — your account's **default VPC** works fine:
 
-   ```bash
-   cd backend
-   DATABASE_URL='postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER:5432/postgres?sslmode=require' \
-     uv run alembic upgrade head --sql > /tmp/kishan-saathi-schema.sql
-   ```
+```bash
+aws ec2 describe-vpcs --filters Name=isDefault,Values=true --query 'Vpcs[0].VpcId' --output text
+aws ec2 describe-subnets --filters Name=vpc-id,Values=<vpc-id-from-above> \
+  --query 'Subnets[*].SubnetId' --output text
+```
 
-6. Apply migrations and confirm the current revision:
+Pick at least two subnet IDs from different Availability Zones. RDS manages its own
+master password in Secrets Manager (`ManageMasterUserPassword: true`) — nothing to
+generate or store by hand, and the stack's `SecretsManagerRead` policy already grants
+the service access to it. The container runs its own migrations on start
+(`RUN_MIGRATIONS_ON_START=1`), since this private subnet is not reachable from GitHub
+Actions.
 
-   ```bash
-   DATABASE_URL='postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER:5432/postgres?sslmode=require' \
-     uv run alembic upgrade head
-   DATABASE_URL='postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER:5432/postgres?sslmode=require' \
-     uv run alembic current
-   ```
+Alternative (`DatabaseMode=external`): point at any already-running Postgres (e.g.
+Supabase's shared session pooler, port `5432`, `sslmode=require`) with a plain
+`DATABASE_URL` secret instead — unchanged from the original design:
 
-7. Do not publish table access through Supabase's anon key. The FastAPI backend is the ownership
-   and authorization boundary. Add RLS policies only as a separately reviewed change if direct
-   Data API access becomes a product requirement.
+```bash
+cd backend
+DATABASE_URL='postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER:5432/postgres?sslmode=require' \
+  uv run alembic upgrade head --sql > /tmp/kishan-saathi-schema.sql
+```
 
-## 4. Create the Render service
+Either way, never grant a client-facing credential or anon key direct table access; the
+FastAPI backend is the ownership and authorization boundary.
 
-1. Merge the feature pull request after review.
-2. In Render, create a Blueprint from the repository's root `render.yaml`.
-3. Populate every `sync: false` variable:
-   `DATABASE_URL`, `COGNITO_APP_CLIENT_ID`, `BEDROCK_API_KEY`, `CLOUDINARY_CLOUD_NAME`,
-   `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `OPENWEATHER_API_KEY`, `MEM0_API_KEY`, and
-   `CORS_ALLOWED_ORIGINS` as a JSON array containing the deployed frontend origin.
-4. Confirm the generated `AUTH_RATE_LIMIT_HMAC_KEY` is present.
-5. Keep `RUN_MIGRATIONS_ON_START` unset. The Blueprint's pre-deploy command runs Alembic once,
-   before the new service starts.
-6. Deploy and require `/health/ready` to return `200` before sending traffic.
+## 4. Create the AWS resources Secrets Manager will reference
 
-## 5. Production acceptance test
+In AWS Secrets Manager (in the account hosting this service), create one plaintext
+secret per value and record its ARN: `COGNITO_APP_CLIENT_ID`,
+`AUTH_RATE_LIMIT_HMAC_KEY` (32+ random characters — generate with
+`openssl rand -base64 32`), `OPENWEATHER_API_KEY`, `MEM0_API_KEY`, `TAVILY_API_KEY`,
+`ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, and:
 
-Create a dedicated test user in Cognito and run actual HTTPS requests against the Render URL:
+- `ANTHROPIC_API_KEY`, if using direct Anthropic — the stack accepts this ARN but it
+  can also be any placeholder secret ARN if you are using Bedrock instead (the app
+  never reads it when `ANTHROPIC_API_KEY` is empty);
+- `BEDROCK_API_KEY`, when `BedrockAuthMode=api_key` (the default) and not using
+  `ANTHROPIC_API_KEY`, created from a Bedrock API key generated in whichever account
+  bills for Bedrock;
+- `DATABASE_URL`, only when `DatabaseMode=external` (skip entirely for the default
+  `DatabaseMode=rds` — RDS creates its own secret for you).
+
+Create an ECR repository named `kishan-saathi-api` in `ap-south-1`.
+
+## 5. Deploy the CloudFormation stack
+
+From a machine with AWS CLI access to the target account:
+
+```bash
+aws cloudformation deploy \
+  --stack-name kishan-saathi-api \
+  --template-file infra/aws/apprunner.cfn.yaml \
+  --capabilities CAPABILITY_IAM \
+  --parameter-overrides \
+    ImageUri=<account>.dkr.ecr.ap-south-1.amazonaws.com/kishan-saathi-api:latest \
+    DatabaseMode=rds \
+    DatabaseVpcId=<vpc-id> \
+    DatabaseSubnetIds=<subnet-id-1>,<subnet-id-2> \
+    AnthropicApiKeySecretArn=<arn> \
+    BedrockApiKeySecretArn=<any-secret-arn-as-placeholder-when-not-using-bedrock> \
+    CognitoAppClientIdSecretArn=<arn> \
+    AuthRateLimitHmacKeySecretArn=<arn> \
+    OpenWeatherApiKeySecretArn=<arn> \
+    Mem0ApiKeySecretArn=<arn> \
+    TavilyApiKeySecretArn=<arn> \
+    ElevenLabsApiKeySecretArn=<arn> \
+    ElevenLabsVoiceIdSecretArn=<arn> \
+    CorsAllowedOrigins='[]'
+```
+
+Using `DatabaseMode=external` instead, replace the three `Database*` parameters above
+with `DatabaseMode=external DatabaseUrlSecretArn=<arn>`.
+
+The first run needs a real, already-pushed image at `ImageUri` — push one manually
+(`docker build`, `docker push`) before the first `cloudformation deploy`, or run the
+`deploy-aws.yml` GitHub Actions workflow once by hand after the stack exists in a
+minimal state. RDS provisioning takes several minutes; `cloudformation deploy` waits
+for it. Record the stack's `ServiceArn` for the next step.
+
+## 6. Configure the GitHub Actions auto-deploy
+
+In the repository's Actions secrets, set: `AWS_DEPLOY_ROLE_ARN` (an IAM role trusted
+for GitHub OIDC federation, scoped to ECR push + `apprunner:UpdateService` +
+`apprunner:DescribeService` on this one service) and `APP_RUNNER_SERVICE_ARN` (from
+step 5's output). Only set `DATABASE_URL` too if you used `DatabaseMode=external` — it
+is used solely to run Alembic from the runner, which cannot reach a private
+`DatabaseMode=rds` instance; leave it unset in that case and the workflow skips that
+step, since the container migrates itself on start instead.
+
+From then on, every push to `main` touching `backend/` builds the image, updates the
+App Runner service, and (in `external` mode only) runs `alembic upgrade head` from the
+runner — see `.github/workflows/deploy-aws.yml`.
+
+## 7. Production acceptance test
+
+Create a dedicated test user in Cognito and run actual HTTPS requests against the App
+Runner service URL (`aws apprunner describe-service ... --query Service.ServiceUrl`):
 
 1. Sign in and retain the access and refresh tokens outside shell history.
 2. `GET /api/v1/me`, then complete the profile.
-3. Create a farm, plot, crop, activity, reminder, and activity photo; retrieve each and verify a
-   second Cognito user receives `404` for owner-scoped IDs.
+3. Create a farm, plot, crop, activity, reminder, and activity photo; retrieve each and
+   verify a second Cognito user receives `404` for owner-scoped IDs.
 4. Call current weather and plot forecast with valid and invalid locations.
-5. Create a general chat, enqueue a message with an `Idempotency-Key`, poll the turn to
-   `completed`, retrieve persisted messages, send a contextual follow-up, and delete the chat.
-6. In Supabase, verify the two user messages and two assistant messages belong to that farmer and
-   chat, then verify the deleted chat is inaccessible through the API.
-7. Upload a multi-image diagnosis case with no plant name and with an optional plant name. Until
-   the evaluated classifier exists, expect the documented `LEAF_MODEL_NOT_CONFIGURED` outcome;
-   never accept fabricated disease certainty.
-8. Delete uploaded media records and confirm cleanup jobs remove their authenticated Cloudinary
-   assets.
-9. Run `uv run python -m scripts.provider_smoke` and `uv run python -m scripts.llm_response_eval` with production-equivalent
-   credentials from a controlled environment.
+5. Create a general chat, send a message, confirm `web_search` and the plot weather
+   tools are invoked only when relevant, retrieve persisted messages, send a contextual
+   follow-up, and delete the chat.
+6. In the database (`psql` against the RDS endpoint, or Supabase's table editor in
+   `external` mode), verify the two user messages and two assistant messages belong to
+   that farmer and chat, then verify the deleted chat is inaccessible through the API.
+7. Upload a multi-image diagnosis case with no plant name and with an optional plant
+   name; confirm a Claude-vision assessment returns with a confidence label, and that a
+   low-confidence case asks for a retake instead of asserting certainty.
+8. Record a short voice note through `/voice/chats/{chat_id}/transcriptions`, confirm
+   the transcript, then stream `/voice/chats/{chat_id}/messages/{message_id}/speech` and
+   confirm playable MP3 audio starts arriving within roughly a second.
+9. Delete uploaded media records and confirm cleanup jobs remove their private S3
+   objects.
+10. Hit `/health/ready` and confirm every configured dependency reports `up`.
 
-Record request IDs and HTTP status codes, but never tokens, farmer data, or provider secrets.
+Record request IDs and HTTP status codes, but never tokens, farmer data, or provider
+secrets.
 
-## 6. Rollback
+## 8. Rollback
 
-Render can roll back the application image. Database migrations are forward-only in production;
-do not run Alembic downgrades without a reviewed data-preservation plan. If a provider fails,
-restore its secret or configuration and verify readiness before rolling application traffic.
+`aws apprunner update-service` with the previous image tag rolls the application back.
+Database migrations are forward-only in production; do not run Alembic downgrades
+without a reviewed data-preservation plan. If a provider fails, restore its secret or
+configuration in Secrets Manager and verify `/health/ready` before resuming traffic.
+
+## Known limitation: phone calls
+
+Voice in the app (record → transcribe → reply → speak) is fully implemented. Saathi
+calling a farmer, or a farmer phoning Saathi on an ordinary phone number (README
+section 6), additionally needs an ElevenLabs Conversational AI agent and a telephony
+number (for example through Twilio), which is an account-level purchase this runbook
+does not cover. The backend's voice webhook contract is ready to extend once that
+number exists.

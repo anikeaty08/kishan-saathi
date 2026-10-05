@@ -9,13 +9,31 @@ their routes, schemas, services, repositories, and models. External providers si
 integration boundaries:
 
 - Amazon Cognito validates access tokens and manages the account lifecycle.
-- Amazon Bedrock Converse generates structured chat replies, titles, routing decisions,
-  canonical-memory candidates, and non-diagnostic progression comparisons.
-- Supabase PostgreSQL stores profiles, farms, plots, crop cycles, diagnoses, chat history,
-  reminders, weather snapshots, memory records, activity timelines, reports, cleanup jobs, and
-  provider-usage events.
-- Cloudinary stores authenticated, owner-scoped diagnosis and activity images.
+- Claude generates structured chat replies, titles, routing decisions, canonical-memory
+  candidates, leaf-diagnosis classification, and non-diagnostic progression comparisons — all
+  through Claude's vision and text capability, called either directly (`ANTHROPIC_API_KEY`,
+  simplest) or through Amazon Bedrock Converse. Both leaf diagnosis and progression comparison
+  are provider *plugins* behind typed protocols (`LeafInferenceProvider`, `ProgressionProvider`):
+  an evaluated trained checkpoint can replace either later by adding one new class, with no other
+  code changes. The transport itself is also swappable behind one typed protocol
+  (`ConverseTransport`): when `ANTHROPIC_API_KEY` is set it is preferred everywhere over Bedrock,
+  with identical orchestration either way. On Bedrock, production signs every request with the
+  caller's IAM identity (`BEDROCK_USE_IAM=true`, SigV4) when Bedrock access is in the same AWS
+  account as the hosting account — otherwise it reads a Bedrock API key from Secrets Manager
+  instead, since IAM/SigV4 auth only grants access within one account.
+- Amazon RDS for PostgreSQL (private, reached only through an App Runner VPC Connector) stores
+  profiles, farms, plots, crop cycles, diagnoses, chat history, reminders, weather snapshots,
+  memory records, activity timelines, reports, cleanup jobs, and provider-usage events. Any other
+  already-running Postgres (e.g. Supabase) is also supported as a drop-in alternative.
+- Amazon S3 stores private, server-side-encrypted, owner-scoped diagnosis and activity images.
+  The backend is the only thing that ever talks to the bucket; images are read and written
+  through FastAPI, never via a client-facing signed URL or bucket credential.
 - OpenWeather supplies current conditions; Open-Meteo supplies forecasts and geocoding.
+- Tavily backs the agent's `web_search` tool for fresh farming information not already in
+  context (current prices, local advisories, pest/disease news).
+- ElevenLabs provides speech-to-text and low-latency streaming text-to-speech for the in-app
+  voice turn (record → transcribe → reply → speak); see "Voice" below for what this does and
+  does not cover.
 - Mem0 indexes canonical facts that remain anchored to PostgreSQL records.
 
 Chat and weather have independent routers, services, repositories, and providers. Plot-scoped
@@ -43,16 +61,19 @@ The API exposes OpenAPI at `/docs`, liveness at `/health/live`, and database-bac
 | App | `APP_ENV=production`, `DEBUG=false`, `AUTH_RATE_LIMIT_HMAC_KEY` |
 | Database | `DATABASE_URL` with TLS, pool size and timeout settings |
 | Cognito | `COGNITO_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` |
-| Bedrock | `BEDROCK_API_KEY`, `BEDROCK_MODEL_ID`, `BEDROCK_REGION` |
-| Cloudinary | `STORAGE_BACKEND=cloudinary`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
+| Claude | Either `ANTHROPIC_API_KEY` (calls Claude directly, preferred when set) or Bedrock: `BEDROCK_MODEL_ID`, `BEDROCK_REGION`, and either `BEDROCK_USE_IAM=true` (Bedrock in the same AWS account) or `BEDROCK_API_KEY` (Bedrock billed on a different account) |
+| Leaf vision | `LEAF_INFERENCE_BACKEND=bedrock_claude` (swap to a trained-model backend later without touching other code) |
+| S3 storage | `STORAGE_BACKEND=s3`, `S3_BUCKET`, `S3_REGION` (defaults to `AWS_REGION`), optional `S3_KMS_KEY_ID` |
 | Weather | `OPENWEATHER_API_KEY`; Open-Meteo needs no key for the configured APIs |
+| Web search | `TAVILY_API_KEY` (optional; the `web_search` agent tool is omitted when unset) |
+| Voice | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` (optional; voice returns `VOICE_PROVIDER_NOT_CONFIGURED` when unset) |
 | Memory | `MEM0_API_KEY` |
 | Web clients | `CORS_ALLOWED_ORIGINS` as a JSON array; keep `[]` for native-mobile-only access |
 
 See [.env.example](.env.example) for every setting and safe defaults. Never commit a populated
 `.env` file.
 
-### Supabase PostgreSQL
+### Chat streaming
 
 Chat sends execute directly on the request path. The mobile client uses
 `POST /api/v1/chats/{chat_id}/messages/stream` and renders NDJSON token events
@@ -61,24 +82,33 @@ contract for non-streaming clients. There is no chat worker, polling contract,
 or queue fallback. Completed sends are persisted atomically, and the same
 idempotency key replays the stored result without duplicating messages.
 
-Render does not provide IPv6 database egress, so use the Supabase shared **session pooler** URL on
-port `5432`, append `sslmode=require`, and store it as Render's `DATABASE_URL` secret. Settings
-normalize Supabase's `postgres://` or `postgresql://` scheme to SQLAlchemy's asyncpg dialect and
-translate `sslmode` to the asyncpg `ssl` parameter.
+### Database: Amazon RDS for PostgreSQL
 
-Alembic remains the schema authority:
+The default, `infra/aws/apprunner.cfn.yaml` with `DatabaseMode=rds` (the default), provisions a
+private RDS PostgreSQL instance with no public endpoint. App Runner reaches it only through an
+`AWS::AppRunner::VpcConnector` in the same VPC, and RDS's own `ManageMasterUserPassword` feature
+owns the master password in Secrets Manager — nothing to generate or store by hand. The
+container migrates itself on start (`RUN_MIGRATIONS_ON_START=1`) because that private subnet is
+not reachable from the GitHub Actions runner; `DATABASE_HOST`/`DATABASE_PORT`/`DATABASE_NAME` are
+plain env vars and `DATABASE_USER`/`DATABASE_PASSWORD` are injected from the RDS-managed secret.
+
+`DatabaseMode=external` keeps the alternative path for anyone who already has a running Postgres
+elsewhere (e.g. Supabase): pass a full `DATABASE_URL` secret ARN instead, reachable over the
+public internet; migrations then run from the GitHub Actions workflow as before:
 
 ```bash
 DATABASE_URL='postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER:5432/postgres?sslmode=require' \
   uv run alembic upgrade head
 ```
 
-The mobile app must not connect to these tables with the database password. Keep Supabase Data
-API access denied unless explicit RLS policies are designed and tested later.
+Settings normalize a plain `postgres://` or `postgresql://` URL to SQLAlchemy's asyncpg dialect
+and translate `sslmode` to the asyncpg `ssl` parameter either way.
+
+The mobile app must never connect to this database directly with a database credential; it only
+ever talks to the FastAPI backend.
 
 The authenticated smoke scripts accept credentials only through environment variables and never
-print tokens or chat content. Voice-specific checks remain unavailable until an approved speech
-provider is configured.
+print tokens or chat content.
 
 ### Amazon Cognito
 
@@ -88,18 +118,35 @@ binding. The app client must enable the password and refresh-token flows used by
 
 ### Amazon Bedrock
 
-The adapter calls the official Converse endpoint directly with a Bedrock API key. It uses
-validated JSON-schema outputs, bounded retries, a maximum four-step tool loop, deterministic
-Pydantic safety validation, a second structured safety review, and usage recording. Provider
-authentication, authorization, throttling, timeout, invalid-model, and malformed-response errors
-map to neutral application errors without exposing provider details.
+The adapter calls the official Converse endpoint directly, either with a Bedrock API key read
+from Secrets Manager (`BEDROCK_USE_IAM=false`, the default — required whenever the AWS account
+paying for Bedrock tokens differs from the account hosting this service, since IAM/SigV4 auth
+only grants access within one account) or with a SigV4-signed request built from the process's
+own AWS credentials (`BEDROCK_USE_IAM=true`; on AWS this is the App Runner instance role, so no
+key is stored anywhere — but only correct when Bedrock access is in that same account). It uses
+validated JSON-schema outputs, bounded retries, a maximum four-step tool
+loop, deterministic Pydantic safety validation, a second structured safety review, and usage
+recording. Provider authentication, authorization, throttling, timeout, invalid-model, and
+malformed-response errors map to neutral application errors without exposing provider details.
+The same transport backs both the chat agent and the Claude-vision leaf classifier.
 
-### Cloudinary
+### Amazon S3
 
-Production images use Cloudinary's `authenticated` delivery type. Public IDs have the form
-`<folder>/<farmer-id>/<category>/<opaque-id>`. Every read and delete validates that owner prefix
-before network access. Reads use one-minute signed download URLs; deletes remain idempotent so the
-durable cleanup worker can retry safely.
+Production images live in one non-public, server-side-encrypted bucket. Object keys have the form
+`<prefix>/<farmer-id>/<category>/<opaque-id>.jpg`. Every read and delete validates that owner
+prefix before any network access. The backend streams bytes through FastAPI itself — the client
+never receives a bucket URL, signed or otherwise. Deletes are idempotent so the durable cleanup
+worker can retry safely.
+
+### Tavily and ElevenLabs
+
+Both are optional, narrowly-scoped tools behind the same typed-provider pattern as every other
+integration: unset the API key and the feature fails honestly (`web_search` is omitted from the
+agent's tool list; voice endpoints return `VOICE_PROVIDER_NOT_CONFIGURED`) rather than guessing.
+ElevenLabs streaming starts forwarding audio as soon as the first chunk is ready, which is what
+keeps an in-app voice turn feeling real-time; a live telephone call (inbound or outbound) is a
+separate capability that additionally needs an ElevenLabs Conversational AI agent and a telephony
+number, and is not wired up yet.
 
 ## Chat lifecycle
 
@@ -109,6 +156,13 @@ variant returns NDJSON events. Bedrock output is released only after structured 
 second safety review complete. Both paths persist the farmer message and assistant reply atomically,
 preserve history, prevent duplicate paid calls with an idempotency key, and enforce ownership on
 list, read, update, and delete operations.
+
+The agent's prompt, trusted-context envelope, and reply rendering live in
+`app/modules/chats/prompts.py`, kept separate from `app/modules/chats/service.py`'s
+orchestration so the prompt can be read and changed on its own. Besides the plot-scoped weather
+tools, the agent has one `web_search` tool (Tavily) for information that is not already in
+context; every tool is otherwise zero-argument, bound entirely from the chat's own verified
+context, matching this backend's few-thoughtful-tools policy.
 
 ## Verification
 
@@ -126,20 +180,27 @@ requests and must only be run with rotated, non-committed credentials. AWS can s
 minutes compiling a newly seen structured-output schema, so the default Bedrock timeout allows a
 bounded five-minute cold path.
 
-## Render
+## AWS deployment
 
-The repository root contains `render.yaml`. It builds the backend Docker image, runs Alembic as a
-pre-deploy command, starts Uvicorn on Render's assigned port, and checks `/health/ready`. Follow
-[the deployment runbook](docs/DEPLOYMENT.md) before creating the service.
+The repository's `infra/aws/apprunner.cfn.yaml` CloudFormation template defines the App Runner
+service, its ECR-pull role, and an instance role scoped to exactly Bedrock Converse and the
+private S3 prefix. `.github/workflows/deploy-aws.yml` builds the image, runs Alembic against the
+real database, and updates the service on every push to `main` — the AWS equivalent of the
+Render Blueprint this project used before. Follow
+[the deployment runbook](docs/DEPLOYMENT.md) before creating the stack.
 
 ## Known limitations
 
-- Leaf classification remains deliberately disabled until an evaluated checkpoint, immutable
-  class manifest, and serving contract are supplied. Image uploads and diagnosis case history
-  still work, but classification returns `LEAF_MODEL_NOT_CONFIGURED` rather than invented results.
 - Exact chemical product, ingredient, dosage, mixing, frequency, and application instructions
-  remain blocked until an approved local authoritative source is configured.
-- Voice transcription and synthesis return `VOICE_PROVIDER_NOT_CONFIGURED`; the previous provider
-  was removed and no approved replacement credentials or contract were supplied.
-- A live deployment cannot be verified until Supabase, Cloudinary, OpenWeather, and Cognito app
-  client values are available. See the endpoint report for the precise verified/unverified split.
+  remain blocked until an approved local authoritative source is configured. This is a product
+  safety decision, not a missing integration.
+- Phone calls — a farmer calling Saathi, or Saathi calling a farmer, on an ordinary telephone
+  number — need an ElevenLabs Conversational AI agent plus a telephony number (for example
+  through Twilio), which is an account-level purchase outside this repository. In-app voice
+  (record → transcribe → reply → speak) does not need this and is fully implemented.
+- Leaf diagnosis and the progression comparison both currently run on Claude vision rather than
+  an evaluated trained checkpoint; see "Amazon Bedrock" above for how to replace either later.
+- A live deployment cannot be fully verified until the database, Cognito app client, Claude
+  access, and the optional provider keys are all genuinely valid credentials you control. See
+  `docs/ENDPOINT_TEST_REPORT.md` for the exact verified/unverified split as of its last run, and
+  rotate any credential that was ever pasted into a chat or shared outside a secrets manager.

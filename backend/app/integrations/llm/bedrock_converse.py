@@ -18,6 +18,7 @@ from app.integrations.bedrock.client import (
     BedrockConverseClient,
     BedrockFailure,
     BedrockFailureKind,
+    ConverseTransport,
 )
 from app.integrations.bedrock.schema import structured_output_config
 from app.integrations.llm.provider import (
@@ -174,11 +175,11 @@ class BedrockConverseProvider(LLMProvider):
         self,
         settings: Settings,
         *,
-        client: BedrockConverseClient | None = None,
+        client: ConverseTransport | None = None,
         usage_sink: AIUsageSink | None = None,
     ) -> None:
         self._client = client or BedrockConverseClient(settings)
-        self._model = settings.bedrock_model_id
+        self._model = settings.effective_llm_model_id
         self._usage_sink = usage_sink or NullAIUsageSink()
 
     async def respond(self, request: LLMRequest, *, model: str) -> LLMResult:

@@ -126,6 +126,8 @@ class ElevenLabsAudioProvider:
         except (httpx.TimeoutException, httpx.NetworkError) as exc:
             raise _network_error(exc) from exc
         try:
+            if not response.is_success:
+                await response.aread()  # make the error body available for diagnosis
             _raise_for_status(response)
             iterator = response.aiter_bytes()
             try:
@@ -190,5 +192,12 @@ def _provider_code(response: httpx.Response) -> str | None:
         detail = response.json().get("detail")
     except (httpx.ResponseNotRead, ValueError, AttributeError):
         return None
-    status = detail.get("status") if isinstance(detail, dict) else None
-    return status if isinstance(status, str) and status.replace("_", "").isalnum() else None
+    if isinstance(detail, list):
+        return "request_validation_error"
+    if not isinstance(detail, dict):
+        return None
+    for key in ("status", "code", "type"):
+        value = detail.get(key)
+        if isinstance(value, str) and value.replace("_", "").isalnum():
+            return value
+    return None

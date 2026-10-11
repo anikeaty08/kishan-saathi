@@ -1,5 +1,6 @@
 """Business rules for farms, plots, crops, and manual activities."""
 
+from collections.abc import Awaitable
 from datetime import UTC, datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
@@ -85,7 +86,9 @@ class FarmService:
             irrigation_details=data.irrigation_details,
         )
         self.repository.add(plot)
-        await self.repository.session.flush()
+        # The flush allocates plot.id for the crops and is where a duplicate plot
+        # name first hits the unique constraint, so it needs the same 409 mapping.
+        await self._unique(self.repository.session.flush(), "PLOT_NAME_ALREADY_EXISTS")
         for crop_data in data.crops:
             self._add_crop(farmer_id, plot.id, crop_data)
         await self._commit_unique("PLOT_NAME_ALREADY_EXISTS")
@@ -357,8 +360,11 @@ class FarmService:
         return activity
 
     async def _commit_unique(self, code: str) -> None:
+        await self._unique(self.repository.commit(), code)
+
+    async def _unique(self, operation: Awaitable[None], code: str) -> None:
         try:
-            await self.repository.commit()
+            await operation
         except IntegrityError as exc:
             await self.repository.session.rollback()
             raise ApplicationError(code=code, status_code=409) from exc

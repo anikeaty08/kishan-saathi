@@ -718,5 +718,20 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "ᱯᱷᱚᱱ ᱱᱚᱢᱵᱚᱨ",
+  "phoneNumberAdd": "ᱱᱚᱢᱵᱚᱨ ᱥᱮᱞᱮᱫ ᱢᱮ ᱡᱮᱢᱚᱱ ᱥᱟᱛᱷᱤ ᱟᱢ ᱠᱚᱞ ᱫᱟᱲᱮᱭᱟᱜ ᱟ",
+  "phoneNumberBody": "ᱥᱟᱛᱷᱤ ᱱᱚᱶᱟ ᱱᱚᱢᱵᱚᱨ ᱫᱚ ᱦᱚᱭ ᱫᱟᱜ ᱦᱩᱥᱤᱭᱟᱹᱨ ᱟᱨ ᱨᱚᱜ ᱨᱩᱣᱟᱹ ᱠᱷᱚᱵᱚᱨ ᱞᱟᱹᱜᱤᱫ ᱜᱮ ᱠᱚᱞ ᱞᱟᱹᱜᱤᱫ ᱵᱮᱵᱷᱟᱨᱟ᱾",
+  "phoneNumberOptional": "ᱢᱚᱵᱟᱭᱤᱞ ᱱᱚᱢᱵᱚᱨ (ᱢᱚᱱᱮ ᱞᱮᱠᱟ)",
+  "error.PROFILE_PHONE_INVALID": "ᱴᱷᱤᱠ ᱢᱚᱵᱟᱭᱤᱞ ᱱᱚᱢᱵᱚᱨ ᱮᱢ ᱢᱮ",
+  "error.PHONE_NUMBER_IN_USE": "ᱱᱚᱶᱟ ᱱᱚᱢᱵᱚᱨ ᱫᱚ ᱮᱴᱟᱜ ᱮᱠᱟᱣᱩᱱᱴ ᱥᱟᱞᱟᱜ ᱡᱚᱲᱟᱣ ᱢᱮᱱᱟᱜᱼᱟ",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "ᱥᱟᱛᱷᱤ ᱨᱮᱭᱟᱜ ᱟᱲᱟᱝ ᱱᱤᱛᱚᱜ ᱵᱟᱭ ᱧᱟᱢᱚᱜ ᱠᱟᱱᱟ᱾ ᱚᱞ ᱛᱮ ᱛᱮᱞᱟ ᱠᱟᱹᱢᱤ ᱠᱟᱱᱟ᱾",
+  "remove": "ᱚᱪᱚᱜ ᱢᱮ",
+  "thinkingStage.thinking": "ᱵᱤᱪᱟᱹᱨ ᱮᱫᱟᱭ…",
+  "thinkingStage.current_weather": "ᱱᱤᱛᱚᱜᱟᱜ ᱦᱚᱭ ᱫᱟᱜ ᱧᱮᱞ ᱮᱫᱟᱭ…",
+  "thinkingStage.forecast": "ᱦᱚᱭ ᱫᱟᱜ ᱟᱜᱟᱢ ᱠᱷᱚᱵᱚᱨ ᱧᱮᱞ ᱮᱫᱟᱭ…",
+  "thinkingStage.farm_records": "ᱟᱢᱟᱜ ᱪᱟᱥ ᱨᱮᱠᱚᱨᱰ ᱧᱮᱞ ᱮᱫᱟᱭ…",
+  "thinkingStage.web_search": "ᱣᱮᱵ ᱨᱮ ᱯᱟᱱᱛᱮ ᱮᱫᱟᱭ…",
+  "thinkingStage.still_working": "ᱱᱤᱛᱚᱜ ᱦᱚᱸ ᱠᱟᱹᱢᱤ ᱪᱟᱞᱟᱜ ᱠᱟᱱᱟ…",
+  "thinkingStage.writing": "ᱛᱮᱞᱟ ᱚᱞ ᱮᱫᱟᱭ…"
 }

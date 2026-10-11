@@ -24,6 +24,7 @@ class AccountAuthService {
     required String name,
     required String email,
     required String password,
+    String? phoneNumber,
   }) async {
     final payload = _map(
       await apiClient.post(
@@ -33,6 +34,7 @@ class AccountAuthService {
           'name': name.trim(),
           'email': email.trim(),
           'password': password,
+          'phone_number': ?phoneNumber,
         },
       ),
     );

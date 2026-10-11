@@ -15,7 +15,9 @@ class AuthTokens:
 
 
 class AccountAuthProvider(Protocol):
-    async def sign_up(self, name: str, email: str, password: str) -> bool: ...
+    async def sign_up(
+        self, name: str, email: str, password: str, *, phone_number: str | None = None
+    ) -> bool: ...
 
     async def confirm_sign_up(self, email: str, code: str) -> None: ...
 
@@ -27,9 +29,7 @@ class AccountAuthProvider(Protocol):
 
     async def request_password_reset(self, email: str) -> None: ...
 
-    async def confirm_password_reset(
-        self, email: str, code: str, new_password: str
-    ) -> None: ...
+    async def confirm_password_reset(self, email: str, code: str, new_password: str) -> None: ...
 
     async def close(self) -> None: ...
 
@@ -40,7 +40,9 @@ class UnavailableAccountAuthProvider:
     async def _unavailable(self) -> None:
         raise ApplicationError(code="AUTH_NOT_CONFIGURED", status_code=503)
 
-    async def sign_up(self, name: str, email: str, password: str) -> bool:
+    async def sign_up(
+        self, name: str, email: str, password: str, *, phone_number: str | None = None
+    ) -> bool:
         await self._unavailable()
         return False
 
@@ -61,9 +63,7 @@ class UnavailableAccountAuthProvider:
     async def request_password_reset(self, email: str) -> None:
         await self._unavailable()
 
-    async def confirm_password_reset(
-        self, email: str, code: str, new_password: str
-    ) -> None:
+    async def confirm_password_reset(self, email: str, code: str, new_password: str) -> None:
         await self._unavailable()
 
     async def close(self) -> None:

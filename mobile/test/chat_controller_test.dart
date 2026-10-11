@@ -24,9 +24,13 @@ void main() {
       addTearDown(controller.dispose);
       controller.chats = [_thread()];
 
+      repository.stageSeen = () => controller.chatThinkingStage('chat-1');
       final send = controller.sendMessage('chat-1', 'Hey sup');
       await repository.firstDelta.future;
 
+      // The live "thinking" stage shows until the first words arrive.
+      expect(repository.stageBeforeFirstDelta, 'forecast');
+      expect(controller.chatThinkingStage('chat-1'), isNull);
       expect(controller.isChatResponding('chat-1'), isTrue);
       expect(controller.chats.single.messages, hasLength(2));
       expect(controller.chats.single.messages.first.author, ChatAuthor.farmer);
@@ -149,14 +153,21 @@ class _FakeStreamingChatRepository extends ChatRepository {
 
   void release() => _release?.complete();
 
+  /// Reads the controller's thinking stage at the moment a status arrives.
+  String? Function()? stageSeen;
+  String? stageBeforeFirstDelta;
+
   @override
   Future<ChatSendResult> streamMessage(
     String id,
     String content, {
     required String idempotencyKey,
     required void Function(String delta) onDelta,
+    void Function(String stage)? onStatus,
   }) async {
     requests += 1;
+    onStatus?.call('forecast');
+    stageBeforeFirstDelta = stageSeen?.call();
     onDelta('Hello ');
     if (!firstDelta.isCompleted) firstDelta.complete();
     if (_release case final release?) await release.future;
@@ -188,6 +199,7 @@ class _ConcurrentStreamingChatRepository extends ChatRepository {
     String content, {
     required String idempotencyKey,
     required void Function(String delta) onDelta,
+    void Function(String stage)? onStatus,
   }) async {
     final request = ++requests;
     activeRequests += 1;

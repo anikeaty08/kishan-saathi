@@ -717,5 +717,20 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "தொலைபேசி எண்",
+  "phoneNumberAdd": "சாத்தி உங்களை அழைக்க ஒரு எண்ணைச் சேர்க்கவும்",
+  "phoneNumberBody": "வானிலை எச்சரிக்கைகள் மற்றும் சிகிச்சை பின்தொடர்தலுக்காக அழைக்க மட்டுமே சாத்தி இந்த எண்ணைப் பயன்படுத்துகிறது.",
+  "phoneNumberOptional": "மொபைல் எண் (விருப்பத்திற்குரியது)",
+  "error.PROFILE_PHONE_INVALID": "சரியான மொபைல் எண்ணை உள்ளிடவும்",
+  "error.PHONE_NUMBER_IN_USE": "இந்த எண் ஏற்கனவே வேறு கணக்குடன் இணைக்கப்பட்டுள்ளது",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "சாத்தியின் குரல் இப்போது கிடைக்கவில்லை. எழுத்து பதில்கள் செயல்படுகின்றன.",
+  "remove": "நீக்கு",
+  "thinkingStage.thinking": "யோசிக்கிறது…",
+  "thinkingStage.current_weather": "தற்போதைய வானிலையைப் பார்க்கிறது…",
+  "thinkingStage.forecast": "வானிலை முன்னறிவிப்பைப் பார்க்கிறது…",
+  "thinkingStage.farm_records": "உங்கள் பண்ணைப் பதிவுகளைப் பார்க்கிறது…",
+  "thinkingStage.web_search": "இணையத்தில் தேடுகிறது…",
+  "thinkingStage.still_working": "இன்னும் வேலை நடக்கிறது…",
+  "thinkingStage.writing": "பதில் எழுதுகிறது…"
 }

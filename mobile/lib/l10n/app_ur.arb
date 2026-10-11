@@ -717,5 +717,20 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "فون نمبر",
+  "phoneNumberAdd": "نمبر شامل کریں تاکہ ساتھی آپ کو کال کر سکے",
+  "phoneNumberBody": "ساتھی یہ نمبر صرف موسم کی وارننگ اور علاج کی خیریت دریافت کرنے کے لیے کال کرنے میں استعمال کرتا ہے۔",
+  "phoneNumberOptional": "موبائل نمبر (اختیاری)",
+  "error.PROFILE_PHONE_INVALID": "درست موبائل نمبر درج کریں",
+  "error.PHONE_NUMBER_IN_USE": "یہ نمبر پہلے ہی کسی دوسرے اکاؤنٹ سے منسلک ہے",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "ساتھی کی آواز ابھی دستیاب نہیں ہے۔ تحریری جوابات کام کر رہے ہیں۔",
+  "remove": "ہٹائیں",
+  "thinkingStage.thinking": "سوچ رہا ہے…",
+  "thinkingStage.current_weather": "ابھی کا موسم دیکھ رہا ہے…",
+  "thinkingStage.forecast": "موسم کی پیش گوئی دیکھ رہا ہے…",
+  "thinkingStage.farm_records": "آپ کے کھیت کا ریکارڈ دیکھ رہا ہے…",
+  "thinkingStage.web_search": "ویب پر تلاش کر رہا ہے…",
+  "thinkingStage.still_working": "ابھی کام جاری ہے…",
+  "thinkingStage.writing": "جواب لکھ رہا ہے…"
 }

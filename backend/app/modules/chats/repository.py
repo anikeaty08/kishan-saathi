@@ -9,11 +9,21 @@ from app.modules.chats.models import ChatMessage, ChatSendOperation, ChatSession
 from app.modules.diagnoses.models import DiagnosisCase
 from app.modules.farms.models import Plot
 from app.modules.memories.models import ChatMemoryConnection
+from app.modules.users.models import FarmerProfile
 
 
 class ChatRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def farmer_display_name(self, farmer_id: UUID) -> str | None:
+        """Return the farmer's self-entered display name, if any."""
+
+        result = await self.session.execute(
+            select(FarmerProfile.name).where(FarmerProfile.id == farmer_id)
+        )
+        name = result.scalar_one_or_none()
+        return name.strip() if name and name.strip() else None
 
     async def get_chat(
         self, farmer_id: UUID, chat_id: UUID, *, for_update: bool = False

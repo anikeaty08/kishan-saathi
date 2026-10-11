@@ -717,5 +717,20 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "ಫೋನ್ ಸಂಖ್ಯೆ",
+  "phoneNumberAdd": "ಸಾಥಿ ನಿಮಗೆ ಕರೆ ಮಾಡಲು ಸಂಖ್ಯೆಯನ್ನು ಸೇರಿಸಿ",
+  "phoneNumberBody": "ಸಾಥಿ ಈ ಸಂಖ್ಯೆಯನ್ನು ಹವಾಮಾನ ಎಚ್ಚರಿಕೆ ಮತ್ತು ಚಿಕಿತ್ಸೆಯ ವಿಚಾರಣೆಗಾಗಿ ಕರೆ ಮಾಡಲು ಮಾತ್ರ ಬಳಸುತ್ತದೆ.",
+  "phoneNumberOptional": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (ಐಚ್ಛಿಕ)",
+  "error.PROFILE_PHONE_INVALID": "ಸರಿಯಾದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ",
+  "error.PHONE_NUMBER_IN_USE": "ಈ ಸಂಖ್ಯೆ ಈಗಾಗಲೇ ಬೇರೊಂದು ಖಾತೆಗೆ ಜೋಡಣೆಯಾಗಿದೆ",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "ಸಾಥಿಯ ಧ್ವನಿ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ಪಠ್ಯ ಉತ್ತರಗಳು ಕೆಲಸ ಮಾಡುತ್ತಿವೆ.",
+  "remove": "ತೆಗೆದುಹಾಕಿ",
+  "thinkingStage.thinking": "ಯೋಚಿಸುತ್ತಿದೆ…",
+  "thinkingStage.current_weather": "ಈಗಿನ ಹವಾಮಾನ ಪರಿಶೀಲಿಸುತ್ತಿದೆ…",
+  "thinkingStage.forecast": "ಹವಾಮಾನ ಮುನ್ಸೂಚನೆ ಪರಿಶೀಲಿಸುತ್ತಿದೆ…",
+  "thinkingStage.farm_records": "ನಿಮ್ಮ ಜಮೀನಿನ ದಾಖಲೆಗಳನ್ನು ನೋಡುತ್ತಿದೆ…",
+  "thinkingStage.web_search": "ವೆಬ್‌ನಲ್ಲಿ ಹುಡುಕುತ್ತಿದೆ…",
+  "thinkingStage.still_working": "ಇನ್ನೂ ಕೆಲಸ ನಡೆಯುತ್ತಿದೆ…",
+  "thinkingStage.writing": "ಉತ್ತರ ಬರೆಯುತ್ತಿದೆ…"
 }

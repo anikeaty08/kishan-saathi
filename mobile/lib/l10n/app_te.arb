@@ -717,5 +717,20 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "ఫోన్ నంబర్",
+  "phoneNumberAdd": "సాథీ మీకు కాల్ చేయడానికి నంబర్ జోడించండి",
+  "phoneNumberBody": "వాతావరణ హెచ్చరికలు మరియు చికిత్స వివరాల కోసం కాల్ చేయడానికి మాత్రమే సాథీ ఈ నంబర్‌ను ఉపయోగిస్తుంది.",
+  "phoneNumberOptional": "మొబైల్ నంబర్ (ఐచ్ఛికం)",
+  "error.PROFILE_PHONE_INVALID": "సరైన మొబైల్ నంబర్‌ను నమోదు చేయండి",
+  "error.PHONE_NUMBER_IN_USE": "ఈ నంబర్ ఇప్పటికే మరో ఖాతాకు లింక్ అయి ఉంది",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "సాథీ స్వరం ఇప్పుడు అందుబాటులో లేదు. రాత సమాధానాలు పనిచేస్తున్నాయి.",
+  "remove": "తొలగించండి",
+  "thinkingStage.thinking": "ఆలోచిస్తోంది…",
+  "thinkingStage.current_weather": "ప్రస్తుత వాతావరణం చూస్తోంది…",
+  "thinkingStage.forecast": "వాతావరణ సూచన చూస్తోంది…",
+  "thinkingStage.farm_records": "మీ పొలం రికార్డులు చూస్తోంది…",
+  "thinkingStage.web_search": "వెబ్‌లో వెతుకుతోంది…",
+  "thinkingStage.still_working": "ఇంకా పని జరుగుతోంది…",
+  "thinkingStage.writing": "సమాధానం రాస్తోంది…"
 }

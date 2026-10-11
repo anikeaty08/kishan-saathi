@@ -98,9 +98,11 @@ async def test_provider_stream_releases_text_only_with_validated_result() -> Non
         )
     ]
 
-    assert events[0] == {"event": "token", "data": "A validated answer."}
-    assert events[1]["event"] == "done"
-    result = events[1]["result"]
+    assert events[0]["event"] == "status" and events[0]["stage"] == "thinking"
+    assert events[-3]["stage"] == "writing"
+    assert events[-2] == {"event": "token", "data": "A validated answer."}
+    assert events[-1]["event"] == "done"
+    result = events[-1]["result"]
     assert isinstance(result, dict)
     assert result["policy_reviewed"] is True
 
@@ -403,3 +405,75 @@ def _actions_response(overrides: dict[str, Any] | None = None) -> BedrockRespons
     }
     value.update(overrides or {})
     return _response(value, "actions")
+
+
+def _tool_call_response(name: str) -> BedrockResponse:
+    return BedrockResponse(
+        payload={
+            "output": {
+                "message": {
+                    "content": [{"toolUse": {"toolUseId": "t-1", "name": name, "input": {}}}]
+                }
+            },
+            "usage": {},
+        },
+        request_id="tool",
+        request_count=1,
+    )
+
+
+@pytest.mark.asyncio
+async def test_stream_reports_each_tool_as_a_thinking_stage() -> None:
+    async def forecast() -> str:
+        return '{"days":[]}'
+
+    client = FakeBedrockClient(
+        [
+            _tool_call_response("get_plot_forecast"),
+            _core_response({"short_answer": "No rain this week."}),
+            _actions_response(),
+            _response({"unsafe": False, "reason_codes": []}, "safety"),
+        ]
+    )
+    provider = BedrockConverseProvider(
+        Settings(_env_file=None, bedrock_api_key="test"),
+        client=cast(BedrockConverseClient, client),
+    )
+    events = [
+        event
+        async for event in provider.respond_stream(
+            LLMRequest(
+                task=LLMTask.AGRICULTURAL_GUIDANCE,
+                instructions="Use tools.",
+                input_text="Will it rain?",
+                farmer_id=FARMER,
+                tools=(LLMTool(name="get_plot_forecast", description="f", execute=forecast),),
+            ),
+            model="global.anthropic.claude-sonnet-4-6",
+        )
+    ]
+    stages = [event["stage"] for event in events if event["event"] == "status"]
+    assert stages == ["thinking", "forecast", "writing"]
+
+
+@pytest.mark.asyncio
+async def test_disabled_safety_review_skips_the_second_model_call() -> None:
+    client = FakeBedrockClient(
+        [_core_response({"short_answer": "Water in the morning."}), _actions_response()]
+    )
+    provider = BedrockConverseProvider(
+        Settings(_env_file=None, bedrock_api_key="test", chat_safety_review_enabled=False),
+        client=cast(BedrockConverseClient, client),
+    )
+    result = await provider.respond(
+        LLMRequest(
+            task=LLMTask.ROUTINE_CHAT,
+            instructions="Answer.",
+            input_text="When should I water?",
+            farmer_id=FARMER,
+        ),
+        model="global.anthropic.claude-sonnet-4-6",
+    )
+    assert result.reply.short_answer == "Water in the morning."
+    assert result.policy_reviewed is True
+    assert len(client.calls) == 2

@@ -30,3 +30,4 @@ class ExternalIdentity:
     email: str
     email_verified: bool
     name: str | None = None
+    phone_number: str | None = None

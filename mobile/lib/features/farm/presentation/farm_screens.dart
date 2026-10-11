@@ -204,9 +204,11 @@ class _FarmMap extends StatelessWidget {
                       )
                       .toList(),
                 ),
-                const RichAttributionWidget(
+                RichAttributionWidget(
                   attributions: [
-                    TextSourceAttribution('OpenStreetMap contributors'),
+                    TextSourceAttribution(
+                      context.read<AppController>().config.mapTileAttribution,
+                    ),
                   ],
                 ),
               ],
@@ -2408,9 +2410,11 @@ class _PlotLocationPickerState extends State<_PlotLocationPicker> {
                       ),
                     ],
                   ),
-                const RichAttributionWidget(
+                RichAttributionWidget(
                   attributions: [
-                    TextSourceAttribution('OpenStreetMap contributors'),
+                    TextSourceAttribution(
+                      context.read<AppController>().config.mapTileAttribution,
+                    ),
                   ],
                 ),
               ],

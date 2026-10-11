@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
+import structlog
 
 from app.core.config import Settings
 from app.core.errors import ApplicationError
@@ -25,6 +26,7 @@ from app.integrations.audio.provider import (
 )
 
 _BASE_URL = "https://api.elevenlabs.io"
+logger = structlog.get_logger(__name__)
 
 
 class ElevenLabsAudioProvider:
@@ -124,6 +126,8 @@ class ElevenLabsAudioProvider:
         except (httpx.TimeoutException, httpx.NetworkError) as exc:
             raise _network_error(exc) from exc
         try:
+            if not response.is_success:
+                await response.aread()  # make the error body available for diagnosis
             _raise_for_status(response)
             iterator = response.aiter_bytes()
             try:
@@ -165,6 +169,19 @@ def _network_error(exc: Exception) -> ApplicationError:
 def _raise_for_status(response: httpx.Response) -> None:
     if response.is_success:
         return
+    provider_code = _provider_code(response)
+    logger.warning(
+        "elevenlabs.request_failed",
+        status_code=response.status_code,
+        provider_code=provider_code,
+    )
+    # Free ElevenLabs plans cannot use library voices through the API; this needs an
+    # account change (paid plan or an owned voice), not a retry.
+    if response.status_code == 402 or provider_code in {
+        "free_users_not_allowed",
+        "paid_plan_required",
+    }:
+        raise ApplicationError(code="VOICE_PROVIDER_PLAN_REQUIRED", status_code=503)
     if response.status_code == 401:
         raise ApplicationError(code="VOICE_PROVIDER_AUTHENTICATION_FAILED", status_code=503)
     if response.status_code == 429:
@@ -174,3 +191,21 @@ def _raise_for_status(response: httpx.Response) -> None:
     if response.status_code >= 500:
         raise ApplicationError(code="VOICE_PROVIDER_ERROR", status_code=502)
     raise ApplicationError(code="VOICE_PROVIDER_ERROR", status_code=502)
+
+
+def _provider_code(response: httpx.Response) -> str | None:
+    """ElevenLabs' machine-readable error status (e.g. voice_not_found); never free text."""
+
+    try:
+        detail = response.json().get("detail")
+    except (httpx.ResponseNotRead, ValueError, AttributeError):
+        return None
+    if isinstance(detail, list):
+        return "request_validation_error"
+    if not isinstance(detail, dict):
+        return None
+    for key in ("status", "code", "type"):
+        value = detail.get(key)
+        if isinstance(value, str) and value.replace("_", "").isalnum():
+            return value
+    return None

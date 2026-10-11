@@ -717,5 +717,20 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "फ़ोन नंबर",
+  "phoneNumberAdd": "नंबर जोड़ें ताकि साथी आपको कॉल कर सके",
+  "phoneNumberBody": "साथी इस नंबर का उपयोग केवल मौसम चेतावनी और उपचार फ़ॉलो-अप के लिए कॉल करने में करता है।",
+  "remove": "हटाएँ",
+  "error.PROFILE_PHONE_INVALID": "सही मोबाइल नंबर दर्ज करें",
+  "error.PHONE_NUMBER_IN_USE": "यह नंबर पहले से किसी दूसरे खाते से जुड़ा है",
+  "phoneNumberOptional": "मोबाइल नंबर (वैकल्पिक)",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "साथी की आवाज़ अभी उपलब्ध नहीं है। लिखित जवाब काम कर रहे हैं।",
+  "thinkingStage.thinking": "सोच रहा है…",
+  "thinkingStage.current_weather": "अभी का मौसम देख रहा है…",
+  "thinkingStage.forecast": "मौसम का पूर्वानुमान देख रहा है…",
+  "thinkingStage.farm_records": "आपके खेत का रिकॉर्ड देख रहा है…",
+  "thinkingStage.web_search": "वेब पर खोज रहा है…",
+  "thinkingStage.still_working": "अभी काम चल रहा है…",
+  "thinkingStage.writing": "जवाब लिख रहा है…"
 }

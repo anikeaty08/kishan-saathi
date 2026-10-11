@@ -1,5 +1,36 @@
 # AWS Deployment Runbook
 
+## Current production setup (ECS) — read this first
+
+App Runner is **denied** by the AWS organization's service control policy for account
+`406169239164`, so production runs on ECS Fargate in `ap-southeast-2`:
+
+- Cluster `kishan-saathi-cluster`, task family `kishan-saathi-task`, container
+  `kishan-saathi-app`, private RDS `kishan-saathi-db`, bucket `kishan-saathi-storage`.
+- ALB `kishan-saathi-api` accepts only CloudFront (managed prefix list plus an
+  `X-Origin-Verify` header whose value lives in `kishan/cloudfront-origin-verify`).
+- Public HTTPS URL: CloudFront distribution `E31BO88823LWTF`
+  (`https://d2t5fm7pfujqgb.cloudfront.net`). Build the mobile app with this
+  `API_BASE_URL`.
+- The `kishan/*` secrets are Secrets Manager key/value secrets, so every task-definition
+  secret must name its JSON key: `<secret-arn>:kishan/<name>::`. Without the key the
+  app receives the JSON object, and settings now refuse to start (`*_IS_A_JSON_OBJECT`).
+- `RUN_MIGRATIONS_ON_START=1`; the container migrates RDS on boot.
+- Trained leaf model: set `LEAF_INFERENCE_BACKEND=local_onnx`,
+  `PROGRESSION_BACKEND=local_onnx`, `LEAF_MODEL_DIR=/app/models/leaf` and
+  `LEAF_MODEL_S3_URI=s3://kishan-saathi-storage/models/leaf/<run>`; the container
+  downloads the checkpoint at start. Use `bedrock_claude` / `claude` to go back to
+  Claude vision.
+- `.github/workflows/deploy-aws.yml` swaps only the image in the live task definition.
+
+Train a checkpoint with `training/train_leaf_classifier.py` (official PlantWild v1
+split; the run deployed on 2026-10-11 scored 76.1% top-1 / 96.0% top-5 / 0.728
+macro-F1 on the held-out test split) and upload `leaf_classifier.onnx`,
+`labels.json` and `metrics.json` to the S3 prefix. PlantWild is CC-BY-NC-ND-4.0:
+check the licence before commercial use.
+
+The sections below describe the original App Runner stack and remain for reference.
+
 The backend runs as one Docker container on AWS App Runner, pulling the image from
 Amazon ECR. A push to `main` builds and pushes the image, runs the database migration
 (from the container itself on start for the default private-RDS setup, or from this
@@ -17,7 +48,8 @@ replacement values below.
 ## 2. Complete provider prerequisites
 
 1. **Cognito.** Locate the app client for pool `ap-northeast-1_2tJtNxZbb`. Enable
-   `USER_PASSWORD_AUTH` and refresh-token auth, and record the app client ID. Do not
+   `ALLOW_USER_AUTH` (choice-based sign-in; the pool must allow `PASSWORD` as a first
+   factor) and refresh-token auth, and record the app client ID. Do not
    create a client secret for a mobile public client.
 2. **Claude.** Either works; the backend prefers whichever is configured
    (`ANTHROPIC_API_KEY` wins over Bedrock when both are set):
@@ -25,7 +57,7 @@ replacement values below.
      [console.anthropic.com](https://console.anthropic.com), store it as
      `ANTHROPIC_API_KEY`. No AWS account relationship to worry about.
    - **Amazon Bedrock.** Request access to `global.anthropic.claude-sonnet-4-6` in
-     `ap-south-1`. Two auth modes are supported (`BedrockAuthMode` parameter in the
+     `ap-southeast-2`. Two auth modes are supported (`BedrockAuthMode` parameter in the
      CloudFormation stack, step 5): `iam` signs every request with the App Runner
      instance role's own SigV4 credentials, with no stored key at all — but this only
      works when Bedrock access lives in the **same** AWS account as the hosting
@@ -105,7 +137,7 @@ secret per value and record its ARN: `COGNITO_APP_CLIENT_ID`,
 - `DATABASE_URL`, only when `DatabaseMode=external` (skip entirely for the default
   `DatabaseMode=rds` — RDS creates its own secret for you).
 
-Create an ECR repository named `kishan-saathi-api` in `ap-south-1`.
+Create an ECR repository named `kishan-saathi-api` in `ap-southeast-2`.
 
 ## 5. Deploy the CloudFormation stack
 
@@ -117,7 +149,7 @@ aws cloudformation deploy \
   --template-file infra/aws/apprunner.cfn.yaml \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
-    ImageUri=<account>.dkr.ecr.ap-south-1.amazonaws.com/kishan-saathi-api:latest \
+    ImageUri=<account>.dkr.ecr.ap-southeast-2.amazonaws.com/kishan-saathi-api:latest \
     DatabaseMode=rds \
     DatabaseVpcId=<vpc-id> \
     DatabaseSubnetIds=<subnet-id-1>,<subnet-id-2> \

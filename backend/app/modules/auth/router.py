@@ -33,9 +33,7 @@ async def _limit(
     email_or_token: str,
     limiter: AuthRateLimiter,
 ) -> AsyncIterator[None]:
-    account_key = limiter.subject_key(
-        f"auth-account:{email_or_token.strip().lower()}"
-    )
+    account_key = limiter.subject_key(f"auth-account:{email_or_token.strip().lower()}")
     remote = request.client.host if request.client is not None else "unknown"
     remote_key = limiter.subject_key(f"auth-ip:{remote}")
     async with limiter.request(account_key), limiter.ip_request(remote_key):
@@ -57,7 +55,10 @@ async def sign_up(
 ) -> SignUpResponse:
     async with _limit(request, str(data.email), limiter):
         confirmed = await AuthService(provider).sign_up(
-            data.name, str(data.email), data.password.get_secret_value()
+            data.name,
+            str(data.email),
+            data.password.get_secret_value(),
+            phone_number=data.phone_number,
         )
     _private(response)
     return SignUpResponse(confirmed=confirmed)

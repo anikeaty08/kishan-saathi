@@ -69,7 +69,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Your name'), findsOneWidget);
-    expect(find.byType(TextFormField), findsNWidgets(3));
+    // Name, optional mobile number, email and password.
+    expect(find.text('Mobile number (optional)'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNWidgets(4));
     expect(tester.takeException(), isNull);
   });
 

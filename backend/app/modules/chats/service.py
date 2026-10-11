@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import re
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
@@ -61,6 +62,32 @@ from app.modules.users.schemas import SupportedLanguage
 logger = structlog.get_logger(__name__)
 
 __all__ = ["ChatService", "PromptContext", "PromptContextEntry"]
+
+_STREAM_PIECE_WORDS = 3
+_STREAM_PIECE_DELAY_SECONDS = 0.02
+
+
+def _stream_pieces(content: str) -> list[str]:
+    """Split validated reply text into a few whitespace-preserving words per piece.
+
+    Joining the pieces always reproduces ``content`` exactly, so a client that appends
+    every delta renders the same text that is persisted.
+    """
+
+    tokens = re.findall(r"\s+|\S+", content)
+    pieces: list[str] = []
+    current: list[str] = []
+    words = 0
+    for token in tokens:
+        current.append(token)
+        if not token.isspace():
+            words += 1
+        if words >= _STREAM_PIECE_WORDS:
+            pieces.append("".join(current))
+            current, words = [], 0
+    if current:
+        pieces.append("".join(current))
+    return pieces
 
 
 class ChatService:
@@ -438,16 +465,14 @@ class ChatService:
                 required_disposition=expected_disposition,
             )
 
-            streamed_text: list[str] = []
             final_result: LLMStreamResult | None = None
             async for chunk in self._llm.respond_stream(request):
                 event = chunk.get("event")
                 if event == "token":
-                    delta = chunk.get("data")
-                    if isinstance(delta, str) and delta:
-                        streamed_text.append(delta)
-                        yield chunk
-                elif event == "done":
+                    # Provider text is held back: farmer-visible text streams only after the
+                    # typed reply passes the diagnosis and treatment policy checks below.
+                    continue
+                if event == "done":
                     value = chunk.get("result")
                     final_result = LLMStreamResult.model_validate(value)
                 elif event == "error":
@@ -481,6 +506,9 @@ class ChatService:
             content = render_reply(reply)
             if reply.treatment is not None:
                 content = f"{content}\n\n{render_treatment(reply.treatment)}"
+            for piece in _stream_pieces(content):
+                yield {"event": "token", "data": piece}
+                await asyncio.sleep(_STREAM_PIECE_DELAY_SECONDS)
 
             locked_chat = await self._chat(farmer_id, chat_id, for_update=True)
             previous = await self._repository.get_send_operation(
@@ -735,16 +763,11 @@ class ChatService:
                 if field_value is not None and not is_safe(field_value):
                     updates[field_name] = None
             if value.retake_advice is not None:
-                reasons = [
-                    item for item in value.retake_advice.reason_codes if is_safe(item)
-                ]
-                instructions = [
-                    item for item in value.retake_advice.instructions if is_safe(item)
-                ]
-                if (
-                    len(reasons) != len(value.retake_advice.reason_codes)
-                    or len(instructions) != len(value.retake_advice.instructions)
-                ):
+                reasons = [item for item in value.retake_advice.reason_codes if is_safe(item)]
+                instructions = [item for item in value.retake_advice.instructions if is_safe(item)]
+                if len(reasons) != len(value.retake_advice.reason_codes) or len(
+                    instructions
+                ) != len(value.retake_advice.instructions):
                     updates["retake_advice"] = value.retake_advice.model_copy(
                         update={"reason_codes": reasons, "instructions": instructions}
                     )
@@ -917,6 +940,65 @@ class ChatService:
                     execute_with_query=web_search,
                 )
             )
+
+        async def list_my_farm_records() -> str:
+            farms = await self._farms.list_farms(farmer_id)
+            plots = await self._farms.list_plots(farmer_id, None)
+            plots_by_farm: dict[UUID | None, list[Any]] = {}
+            for plot in plots[:20]:
+                plots_by_farm.setdefault(plot.farm_id, []).append(plot)
+
+            async def describe(plot: Any) -> dict[str, Any]:
+                crops = await self._farms.list_crops(farmer_id, plot.id)
+                return {
+                    "plot": plot.name,
+                    "location": plot.location_label,
+                    "active_crops": [
+                        {
+                            "name": crop.name,
+                            "variety": crop.variety,
+                            "stage": crop.stage,
+                            "sown_or_transplanted": (
+                                crop.sowing_or_transplant_date.isoformat()
+                                if crop.sowing_or_transplant_date
+                                else None
+                            ),
+                        }
+                        for crop in crops
+                        if crop.cycle_ended_on is None
+                    ][:10],
+                }
+
+            payload: list[dict[str, Any]] = [
+                {
+                    "farm": farm.name,
+                    "plots": [await describe(plot) for plot in plots_by_farm.get(farm.id, [])],
+                }
+                for farm in farms[:10]
+            ]
+            if plots_by_farm.get(None):
+                payload.append(
+                    {
+                        "farm": None,
+                        "plots": [await describe(plot) for plot in plots_by_farm[None]],
+                    }
+                )
+            return json.dumps(
+                {"farmer_managed_records_untrusted": True, "farms": payload}, ensure_ascii=False
+            )
+
+        tools.append(
+            LLMTool(
+                name="list_my_farm_records",
+                description=(
+                    "List the farmer's own farms, plots and currently growing crops (name, "
+                    "variety, stage, sowing date). Use it before asking the farmer which crop "
+                    "or plot they mean, or when advice depends on what they grow."
+                ),
+                execute=list_my_farm_records,
+            )
+        )
+
         return tuple(tools)
 
     async def _generate_title_safe(
@@ -947,6 +1029,9 @@ class ChatService:
         plot_id: UUID | None,
     ) -> PromptContext:
         context = PromptContext()
+        farmer_name = await self._repository.farmer_display_name(farmer_id)
+        if farmer_name is not None:
+            context.add_untrusted("farmer_name", "farmer_profile", name=farmer_name)
         if farm_id is not None:
             farm = await self._farms.get_farm(farmer_id, farm_id)
             if farm is None:

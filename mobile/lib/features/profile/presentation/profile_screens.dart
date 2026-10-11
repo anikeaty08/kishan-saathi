@@ -153,6 +153,13 @@ class ProfileScreen extends StatelessWidget {
                 title: context.tr('preferences'),
                 children: [
                   _SettingsTile(
+                    icon: LucideIcons.phone,
+                    title: context.tr('phoneNumber'),
+                    subtitle:
+                        controller.farmerPhone ?? context.tr('phoneNumberAdd'),
+                    onTap: () => _editPhone(context, controller),
+                  ),
+                  _SettingsTile(
                     icon: LucideIcons.languages,
                     title: context.tr('language'),
                     subtitle: controller.selectedLanguage.nativeName,
@@ -261,6 +268,78 @@ class ProfileScreen extends StatelessWidget {
             onPressed: () async {
               try {
                 await controller.setFarmerName(text.text);
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              } on ApiException catch (error) {
+                if (dialogContext.mounted) {
+                  showAppSnackBar(
+                    dialogContext,
+                    dialogContext.localizedError(error),
+                  );
+                }
+              }
+            },
+            child: Text(context.tr('save')),
+          ),
+        ],
+      ),
+    ).whenComplete(text.dispose);
+  }
+
+  void _editPhone(BuildContext context, AppController controller) {
+    final text = TextEditingController(text: controller.farmerPhone ?? '');
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.tr('phoneNumber')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(context.tr('phoneNumberBody')),
+            const SizedBox(height: 12),
+            TextField(
+              controller: text,
+              autofocus: true,
+              keyboardType: TextInputType.phone,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ()-]')),
+                LengthLimitingTextInputFormatter(20),
+              ],
+              decoration: InputDecoration(
+                labelText: context.tr('phoneNumber'),
+                hintText: '98123 45678',
+                prefixIcon: const Icon(LucideIcons.phone, size: 18),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (controller.farmerPhone != null)
+            TextButton(
+              onPressed: () async {
+                try {
+                  await controller.setFarmerPhone(null);
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                } on ApiException catch (error) {
+                  if (dialogContext.mounted) {
+                    showAppSnackBar(
+                      dialogContext,
+                      dialogContext.localizedError(error),
+                    );
+                  }
+                }
+              },
+              child: Text(context.tr('remove')),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(context.tr('cancel')),
+          ),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await controller.setFarmerPhone(text.text);
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
               } on ApiException catch (error) {
                 if (dialogContext.mounted) {

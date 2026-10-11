@@ -222,3 +222,36 @@ async def test_plot_requires_owning_farmer_farm() -> None:
         await engine.dispose()
 
     assert raised.value.code == "FARM_NOT_FOUND"
+
+
+@pytest.mark.asyncio
+async def test_duplicate_plot_name_is_a_typed_conflict_not_a_server_error() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    plot = PlotCreate(
+        name="North Plot",
+        latitude=Decimal("18.520400"),
+        longitude=Decimal("73.856700"),
+        crops=[CropCreate(name="Tomato", stage="flowering")],
+    )
+    try:
+        async with sessions() as session:
+            session.add(
+                FarmerProfile(
+                    id=FARMER_A, cognito_sub="a", cognito_username="a", email="a@example.com"
+                )
+            )
+            await session.commit()
+            service = FarmService(FarmRepository(session))
+            await service.create_plot(FARMER_A, plot)
+
+            with pytest.raises(ApplicationError) as error:
+                await service.create_plot(FARMER_A, plot)
+
+            assert error.value.code == "PLOT_NAME_ALREADY_EXISTS"
+            assert error.value.status_code == 409
+            assert len(await service.list_plots(FARMER_A, None)) == 1
+    finally:
+        await engine.dispose()

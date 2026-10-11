@@ -111,6 +111,7 @@ class AppController extends ChangeNotifier {
   Locale locale = const Locale('en');
   String farmerName = '';
   String farmerEmail = '';
+  String? farmerPhone;
   ApiException? lastError;
 
   WeatherSnapshot? weather;
@@ -120,6 +121,8 @@ class AppController extends ChangeNotifier {
   List<DiagnosisCaseModel> diagnoses = const [];
   List<ChatThreadModel> chats = const [];
   final Map<String, Set<String>> _activeChatRequestIds = {};
+  // Latest "thinking" stage the backend reported for a chat's in-flight reply.
+  final Map<String, String> _chatThinkingStages = {};
   final Map<String, int?> _chatNextBeforeSequence = {};
   final Set<String> _loadingOlderChatIds = {};
   final Map<String, String> _chatDrafts = {};
@@ -332,6 +335,42 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Saves the farmer's phone number in E.164 form (for example +919812345678)
+  /// so Saathi can call them; null removes it and turns calls off.
+  Future<void> setFarmerPhone(String? value) async {
+    final normalized = normalizePhoneNumber(value);
+    if (value != null && value.trim().isNotEmpty && normalized == null) {
+      throw const ApiException(
+        code: 'PROFILE_PHONE_INVALID',
+        message: 'Enter a valid mobile number',
+        statusCode: 422,
+      );
+    }
+    if (canUseLiveServices) {
+      final payload = await apiClient.patch(
+        ApiEndpoints.me,
+        body: {'phone_number': normalized},
+      );
+      await _applyProfile(payload);
+    } else {
+      farmerPhone = normalized;
+    }
+    notifyListeners();
+  }
+
+  /// Accepts a 10-digit Indian mobile number or a full +country number.
+  static String? normalizePhoneNumber(String? value) {
+    if (value == null) return null;
+    final compact = value.replaceAll(RegExp(r'[\s()-]'), '');
+    if (compact.isEmpty) return null;
+    final candidate = RegExp(r'^[6-9]\d{9}$').hasMatch(compact)
+        ? '+91$compact'
+        : compact.startsWith('00')
+        ? '+${compact.substring(2)}'
+        : compact;
+    return RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(candidate) ? candidate : null;
+  }
+
   Future<void> setThemeMode(ThemeMode value) async {
     themeMode = value;
     await preferences.setString(_themeKey, value.name);
@@ -444,9 +483,19 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<bool> signUp(String name, String email, String password) async {
+  Future<bool> signUp(
+    String name,
+    String email,
+    String password, {
+    String? phoneNumber,
+  }) async {
     return _guardValue(() async {
-      return authService.signUp(name: name, email: email, password: password);
+      return authService.signUp(
+        name: name,
+        email: email,
+        password: password,
+        phoneNumber: normalizePhoneNumber(phoneNumber),
+      );
     });
   }
 
@@ -535,7 +584,9 @@ class AppController extends ChangeNotifier {
     final rawAreaUnit = payload['area_unit'];
     final rawNotifications = payload['notifications_enabled'];
     final rawOnboarding = payload['onboarding_complete'];
+    final rawPhone = payload['phone_number'];
     if ((rawName != null && rawName is! String) ||
+        (rawPhone != null && rawPhone is! String) ||
         (rawEmail != null && rawEmail is! String) ||
         (rawLanguage != null && rawLanguage is! String) ||
         (rawAreaUnit != null && rawAreaUnit is! String) ||
@@ -548,6 +599,7 @@ class AppController extends ChangeNotifier {
     }
     farmerName = (rawName as String?)?.trim() ?? '';
     farmerEmail = (rawEmail as String?) ?? '';
+    farmerPhone = rawPhone as String?;
     final language = rawLanguage as String?;
     if (language != null) {
       final nextLocale = AppLanguage.byCode(language).locale;
@@ -1898,6 +1950,10 @@ class AppController extends ChangeNotifier {
   bool isChatResponding(String chatId) =>
       _activeChatRequestIds[chatId]?.isNotEmpty ?? false;
 
+  /// What Saathi is doing right now (e.g. `forecast`, `web_search`), until the
+  /// first words of the reply arrive.
+  String? chatThinkingStage(String chatId) => _chatThinkingStages[chatId];
+
   Future<void> retryChatMessage(String chatId, String messageId) async {
     final chatIndex = chats.indexWhere((chat) => chat.id == chatId);
     if (chatIndex < 0) return;
@@ -1945,7 +2001,13 @@ class AppController extends ChangeNotifier {
         chatId,
         content,
         idempotencyKey: idempotencyKey,
+        onStatus: (stage) {
+          if (assistantAdded) return;
+          _chatThinkingStages[chatId] = stage;
+          notifyListeners();
+        },
         onDelta: (delta) {
+          _chatThinkingStages.remove(chatId);
           if (!assistantAdded) {
             assistantAdded = true;
             _appendChatMessage(
@@ -1992,6 +2054,7 @@ class AppController extends ChangeNotifier {
       }
       rethrow;
     } finally {
+      _chatThinkingStages.remove(chatId);
       final active = _activeChatRequestIds[chatId];
       active?.remove(idempotencyKey);
       if (active?.isEmpty ?? false) _activeChatRequestIds.remove(chatId);

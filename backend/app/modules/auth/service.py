@@ -8,9 +8,11 @@ class AuthService:
     def __init__(self, provider: AccountAuthProvider) -> None:
         self._provider = provider
 
-    async def sign_up(self, name: str, email: str, password: str) -> bool:
+    async def sign_up(
+        self, name: str, email: str, password: str, phone_number: str | None = None
+    ) -> bool:
         return await self._provider.sign_up(
-            " ".join(name.split()), email.strip().lower(), password
+            " ".join(name.split()), email.strip().lower(), password, phone_number=phone_number
         )
 
     async def confirm(self, email: str, code: str) -> None:
@@ -40,9 +42,7 @@ class AuthService:
     async def request_password_reset(self, email: str) -> None:
         await self._provider.request_password_reset(email.strip().lower())
 
-    async def confirm_password_reset(
-        self, email: str, code: str, new_password: str
-    ) -> None:
+    async def confirm_password_reset(self, email: str, code: str, new_password: str) -> None:
         await self._provider.confirm_password_reset(
             email.strip().lower(), code.strip(), new_password
         )

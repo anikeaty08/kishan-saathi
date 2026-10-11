@@ -649,5 +649,12 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "Phone number",
+  "phoneNumberAdd": "Add a number so Saathi can call you",
+  "phoneNumberBody": "Saathi uses this number only to call you with weather alerts and treatment follow-ups.",
+  "remove": "Remove",
+  "error.PROFILE_PHONE_INVALID": "Enter a valid mobile number",
+  "error.PHONE_NUMBER_IN_USE": "This number is already linked to another account",
+  "phoneNumberOptional": "Mobile number (optional)"
 }

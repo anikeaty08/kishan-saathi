@@ -717,5 +717,12 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "फ़ोन नंबर",
+  "phoneNumberAdd": "नंबर जोड़ें ताकि साथी आपको कॉल कर सके",
+  "phoneNumberBody": "साथी इस नंबर का उपयोग केवल मौसम चेतावनी और उपचार फ़ॉलो-अप के लिए कॉल करने में करता है।",
+  "remove": "हटाएँ",
+  "error.PROFILE_PHONE_INVALID": "सही मोबाइल नंबर दर्ज करें",
+  "error.PHONE_NUMBER_IN_USE": "यह नंबर पहले से किसी दूसरे खाते से जुड़ा है",
+  "phoneNumberOptional": "मोबाइल नंबर (वैकल्पिक)"
 }

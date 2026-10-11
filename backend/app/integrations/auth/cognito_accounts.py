@@ -23,7 +23,12 @@ class CognitoAccountAuthProvider:
         )
         self._owns_http_client = http_client is None
 
-    async def sign_up(self, name: str, email: str, password: str) -> bool:
+    async def sign_up(
+        self, name: str, email: str, password: str, *, phone_number: str | None = None
+    ) -> bool:
+        attributes = [{"Name": "email", "Value": email}, {"Name": "name", "Value": name}]
+        if phone_number:
+            attributes.append({"Name": "phone_number", "Value": phone_number})
         try:
             payload = await self._call(
                 "SignUp",
@@ -31,10 +36,7 @@ class CognitoAccountAuthProvider:
                     "ClientId": self._client_id,
                     "Username": email,
                     "Password": password,
-                    "UserAttributes": [
-                        {"Name": "email", "Value": email},
-                        {"Name": "name", "Value": name},
-                    ],
+                    "UserAttributes": attributes,
                 },
             )
             return payload.get("UserConfirmed") is True
@@ -72,12 +74,18 @@ class CognitoAccountAuthProvider:
             raise
 
     async def sign_in(self, email: str, password: str) -> AuthTokens:
+        # Choice-based USER_AUTH with a preferred PASSWORD challenge returns tokens in one
+        # round trip and only needs ALLOW_USER_AUTH on the app client (Essentials tier).
         payload = await self._call(
             "InitiateAuth",
             {
-                "AuthFlow": "USER_PASSWORD_AUTH",
+                "AuthFlow": "USER_AUTH",
                 "ClientId": self._client_id,
-                "AuthParameters": {"USERNAME": email, "PASSWORD": password},
+                "AuthParameters": {
+                    "USERNAME": email,
+                    "PASSWORD": password,
+                    "PREFERRED_CHALLENGE": "PASSWORD",
+                },
             },
         )
         return self._tokens(payload.get("AuthenticationResult"), refresh_token=None)
@@ -159,8 +167,7 @@ class CognitoAccountAuthProvider:
         if provider_code in {"LimitExceededException", "TooManyRequestsException"}:
             return 429
         if provider_code == "UsernameExistsException" or (
-            operation == "ResendConfirmationCode"
-            and provider_code == "InvalidParameterException"
+            operation == "ResendConfirmationCode" and provider_code == "InvalidParameterException"
         ):
             return 409
         return 400
@@ -179,10 +186,7 @@ class CognitoAccountAuthProvider:
             return "AUTH_CONFIRMATION_CODE_EXPIRED"
         if provider_code == "InvalidPasswordException":
             return "AUTH_PASSWORD_INVALID"
-        if (
-            operation == "ResendConfirmationCode"
-            and provider_code == "InvalidParameterException"
-        ):
+        if operation == "ResendConfirmationCode" and provider_code == "InvalidParameterException":
             return "AUTH_ACCOUNT_EXISTS"
         if provider_code == "ResourceNotFoundException":
             return "AUTH_CONFIGURATION_INVALID"

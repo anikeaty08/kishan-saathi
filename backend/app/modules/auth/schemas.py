@@ -14,6 +14,8 @@ class PasswordRequest(EmailRequest):
 
 class SignUpRequest(PasswordRequest):
     name: str = Field(min_length=1, max_length=100)
+    # Optional E.164 mobile number (for example +919812345678) for Saathi phone calls.
+    phone_number: str | None = Field(default=None, pattern=r"^\+[1-9]\d{7,14}$")
 
     @field_validator("name")
     @classmethod

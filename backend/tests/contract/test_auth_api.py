@@ -17,9 +17,13 @@ from tests.contract.test_health_api import FakeDatabase, _test_settings
 class FakeAccountAuthProvider:
     def __init__(self) -> None:
         self.calls: list[tuple[str, tuple[str, ...]]] = []
+        self.sign_up_phone: str | None = None
 
-    async def sign_up(self, name: str, email: str, password: str) -> bool:
+    async def sign_up(
+        self, name: str, email: str, password: str, *, phone_number: str | None = None
+    ) -> bool:
         self.calls.append(("sign_up", (name, email, password)))
+        self.sign_up_phone = phone_number
         return False
 
     async def confirm_sign_up(self, email: str, code: str) -> None:
@@ -41,9 +45,7 @@ class FakeAccountAuthProvider:
     async def request_password_reset(self, email: str) -> None:
         self.calls.append(("password_reset", (email,)))
 
-    async def confirm_password_reset(
-        self, email: str, code: str, new_password: str
-    ) -> None:
+    async def confirm_password_reset(self, email: str, code: str, new_password: str) -> None:
         self.calls.append(("password_reset_confirm", (email, code, new_password)))
 
     async def close(self) -> None:
@@ -60,9 +62,10 @@ async def client_and_provider() -> Any:
         account_auth_provider=provider,
     )
     app.dependency_overrides[get_auth_rate_limiter] = lambda: AuthRateLimiter(settings)
-    async with LifespanManager(app), AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as client:
+    async with (
+        LifespanManager(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
+    ):
         yield client, provider
 
 
@@ -86,9 +89,7 @@ async def test_sign_up_confirmation_resend_and_sign_in_are_public_and_no_store(
         "/api/v1/auth/confirm",
         json={"email": "farmer@example.com", "code": "123456"},
     )
-    resend = await client.post(
-        "/api/v1/auth/resend", json={"email": "farmer@example.com"}
-    )
+    resend = await client.post("/api/v1/auth/resend", json={"email": "farmer@example.com"})
     sign_in = await client.post(
         "/api/v1/auth/sign-in",
         json={"email": "farmer@example.com", "password": "valid-password"},
@@ -99,10 +100,7 @@ async def test_sign_up_confirmation_resend_and_sign_in_are_public_and_no_store(
     assert sign_in.status_code == 200
     assert sign_in.json()["access_token"] == "access"
     responses = [confirm, resend, sign_in]
-    assert all(
-        response.headers["cache-control"] == "private, no-store"
-        for response in responses
-    )
+    assert all(response.headers["cache-control"] == "private, no-store" for response in responses)
     assert provider.calls[0] == (
         "sign_up",
         ("Nikhil Kumar", "farmer@example.com", "valid-password"),
@@ -138,3 +136,19 @@ async def test_sign_up_rejects_a_blank_farmer_name_before_cognito(
 
     assert response.status_code == 422
     assert provider.calls == []
+
+
+
+async def test_sign_up_forwards_an_optional_e164_phone_number(
+    client_and_provider: tuple[AsyncClient, FakeAccountAuthProvider],
+) -> None:
+    client, provider = client_and_provider
+    body = {"name": "Ramesh", "email": "r@example.com", "password": "valid-password"}
+    accepted = await client.post(
+        "/api/v1/auth/sign-up", json={**body, "phone_number": "+919812345678"}
+    )
+    assert accepted.status_code == 201
+    assert provider.sign_up_phone == "+919812345678"
+
+    rejected = await client.post("/api/v1/auth/sign-up", json={**body, "phone_number": "98123"})
+    assert rejected.status_code == 422

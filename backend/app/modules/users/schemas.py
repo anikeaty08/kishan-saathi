@@ -44,6 +44,8 @@ class AreaUnit(StrEnum):
 
 
 FarmerName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+# E.164: "+" then country code and subscriber number, 8 to 15 digits in total.
+PhoneNumber = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\+[1-9]\d{7,14}$")]
 
 
 class FarmerProfileUpdate(BaseModel):
@@ -55,12 +57,18 @@ class FarmerProfileUpdate(BaseModel):
     preferred_language: SupportedLanguage | None = None
     area_unit: AreaUnit | None = None
     notifications_enabled: bool | None = None
+    # Explicit null removes the number and turns Saathi phone calls off.
+    phone_number: PhoneNumber | None = None
 
     @model_validator(mode="after")
     def require_at_least_one_change(self) -> Self:
         if not self.model_fields_set:
             raise ValueError("PROFILE_UPDATE_EMPTY")
-        if any(getattr(self, field) is None for field in self.model_fields_set):
+        if any(
+            getattr(self, field) is None
+            for field in self.model_fields_set
+            if field != "phone_number"
+        ):
             raise ValueError("PROFILE_FIELD_NULL")
         return self
 
@@ -74,6 +82,7 @@ class FarmerProfileResponse(BaseModel):
     email: str
     email_verified: bool
     name: str | None
+    phone_number: str | None = None
     preferred_language: SupportedLanguage | None
     area_unit: AreaUnit
     notifications_enabled: bool

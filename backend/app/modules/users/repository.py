@@ -53,6 +53,7 @@ class SqlAlchemyUserRepository:
             email=identity.email,
             email_verified=identity.email_verified,
             name=identity.name,
+            phone_number=identity.phone_number,
         )
         self._session.add(profile)
         return profile

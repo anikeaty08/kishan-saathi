@@ -54,9 +54,7 @@ async def test_duplicate_unconfirmed_sign_up_resends_code() -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         provider = CognitoAccountAuthProvider(_settings(), http_client=client)
-        confirmed = await provider.sign_up(
-            "Nikhil Kumar", "farmer@example.com", "valid-password"
-        )
+        confirmed = await provider.sign_up("Nikhil Kumar", "farmer@example.com", "valid-password")
 
     assert confirmed is False
     assert operations == ["SignUp", "ResendConfirmationCode"]
@@ -86,9 +84,7 @@ async def test_duplicate_confirmed_sign_up_reports_existing_account() -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         provider = CognitoAccountAuthProvider(_settings(), http_client=client)
         with pytest.raises(ApplicationError) as raised:
-            await provider.sign_up(
-                "Nikhil Kumar", "farmer@example.com", "valid-password"
-            )
+            await provider.sign_up("Nikhil Kumar", "farmer@example.com", "valid-password")
 
     assert raised.value.code == "AUTH_ACCOUNT_EXISTS"
     assert raised.value.status_code == 409
@@ -119,6 +115,9 @@ async def test_resend_for_confirmed_account_reports_existing_account() -> None:
 async def test_sign_in_maps_tokens_without_leaking_provider_shape() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["x-amz-target"].endswith(".InitiateAuth")
+        body = json.loads(request.read())
+        assert body["AuthFlow"] == "USER_AUTH"
+        assert body["AuthParameters"]["PREFERRED_CHALLENGE"] == "PASSWORD"
         return httpx.Response(
             200,
             json={

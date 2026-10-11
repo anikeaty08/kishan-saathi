@@ -13,6 +13,8 @@ class AuthProvider(Protocol):
 
     async def get_identity(self, access_token: str) -> ExternalIdentity: ...
 
+    async def update_name(self, access_token: str, name: str) -> None: ...
+
     async def close(self) -> None: ...
 
 
@@ -25,6 +27,10 @@ class UnavailableAuthProvider:
 
     async def get_identity(self, access_token: str) -> ExternalIdentity:
         del access_token
+        raise ApplicationError(code="AUTH_PROVIDER_NOT_CONFIGURED", status_code=503)
+
+    async def update_name(self, access_token: str, name: str) -> None:
+        del access_token, name
         raise ApplicationError(code="AUTH_PROVIDER_NOT_CONFIGURED", status_code=503)
 
     async def close(self) -> None:

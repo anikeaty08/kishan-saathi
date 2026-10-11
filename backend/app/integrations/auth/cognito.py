@@ -1,6 +1,7 @@
 """Amazon Cognito authentication provider adapter."""
 
 import asyncio
+import re
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -142,7 +143,30 @@ class CognitoAuthProvider:
             email=email,
             email_verified=attributes.get("email_verified", "false").lower() == "true",
             name=name or None,
+            phone_number=_e164_or_none(attributes.get("phone_number")),
         )
+
+    async def update_name(self, access_token: str, name: str) -> None:
+        """Mirror the farmer's display name into the Cognito ``name`` attribute."""
+
+        try:
+            response = await self._http.post(
+                self._identity_url,
+                headers={
+                    "Content-Type": "application/x-amz-json-1.1",
+                    "X-Amz-Target": "AWSCognitoIdentityProviderService.UpdateUserAttributes",
+                },
+                json={
+                    "AccessToken": access_token,
+                    "UserAttributes": [{"Name": "name", "Value": name}],
+                },
+            )
+        except httpx.HTTPError as exc:
+            raise ApplicationError(code="AUTH_PROVIDER_UNAVAILABLE", status_code=503) from exc
+        if response.status_code in {400, 401}:
+            raise ApplicationError(code="AUTH_TOKEN_INVALID", status_code=401)
+        if response.status_code != 200:
+            raise ApplicationError(code="AUTH_PROVIDER_UNAVAILABLE", status_code=503)
 
     async def close(self) -> None:
         """Close an internally owned HTTP connection pool."""
@@ -199,3 +223,12 @@ class CognitoAuthProvider:
             self._jwks_expires_at = refreshed_at + self._jwks_ttl
             self._unknown_kids.clear()
             return self._jwks_by_kid
+
+
+_E164 = re.compile(r"^\+[1-9]\d{7,14}$")
+
+
+def _e164_or_none(value: object) -> str | None:
+    """Keep a Cognito phone attribute only when it is a well-formed E.164 number."""
+
+    return value if isinstance(value, str) and _E164.fullmatch(value) else None

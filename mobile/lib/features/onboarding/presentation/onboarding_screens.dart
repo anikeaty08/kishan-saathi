@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -179,6 +180,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _phoneController = TextEditingController();
   bool _createAccount = false;
   bool _obscure = true;
 
@@ -224,6 +226,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -236,6 +239,7 @@ class _AuthScreenState extends State<AuthScreen> {
           _nameController.text,
           _emailController.text,
           _passwordController.text,
+          phoneNumber: _phoneController.text,
         );
         if (!mounted) return;
         if (alreadyConfirmed) {
@@ -460,6 +464,29 @@ class _AuthScreenState extends State<AuthScreen> {
                   return 'Keep the name under 100 characters.';
                 }
                 return null;
+              },
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _phoneController,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ()-]')),
+                LengthLimitingTextInputFormatter(20),
+              ],
+              decoration: InputDecoration(
+                labelText: context.tr('phoneNumberOptional'),
+                hintText: '98123 45678',
+                prefixIcon: const Icon(LucideIcons.phone, size: 20),
+              ),
+              validator: (value) {
+                final raw = value?.trim() ?? '';
+                if (raw.isEmpty) return null;
+                return AppController.normalizePhoneNumber(raw) == null
+                    ? context.tr('error.PROFILE_PHONE_INVALID')
+                    : null;
               },
             ),
             const SizedBox(height: 14),

@@ -55,6 +55,9 @@ class FakeAuthProvider(AuthProvider):
     async def get_identity(self, access_token: str) -> ExternalIdentity:
         raise AssertionError(access_token)
 
+    async def update_name(self, access_token: str, name: str) -> None:
+        del access_token, name
+
     async def close(self) -> None:
         self.closed = True
 
@@ -84,9 +87,7 @@ class FakeUserService(UserServicePort):
         changes: FarmerProfileUpdate,
     ) -> FarmerProfileResponse:
         assert context.principal.subject == "farmer-sub"
-        update = {
-            field: getattr(changes, field) for field in changes.model_fields_set
-        }
+        update = {field: getattr(changes, field) for field in changes.model_fields_set}
         name = update.get("name", self.profile.name)
         language = update.get("preferred_language", self.profile.preferred_language)
         update["onboarding_complete"] = bool(name and language)

@@ -38,7 +38,7 @@ def test_web_search_tool_is_offered_when_configured() -> None:
 
     tools = service._tools(FARMER, None)
 
-    assert [tool.name for tool in tools] == ["web_search"]
+    assert [tool.name for tool in tools] == ["web_search", "list_my_farm_records"]
     tool = tools[0]
     assert tool.query_argument_name == "query"
     assert tool.execute_with_query is not None
@@ -49,7 +49,7 @@ def test_web_search_tool_is_omitted_when_unavailable() -> None:
 
     tools = service._tools(FARMER, None)
 
-    assert tools == ()
+    assert [tool.name for tool in tools] == ["list_my_farm_records"]
 
 
 @pytest.mark.asyncio
@@ -68,9 +68,7 @@ async def test_web_search_tool_forwards_the_query_and_shapes_results() -> None:
 @pytest.mark.asyncio
 async def test_web_search_tool_turns_provider_failure_into_a_tool_error() -> None:
     class FailingWebSearch:
-        async def search(
-            self, query: str, *, max_results: int = 5
-        ) -> tuple[WebSearchResult, ...]:
+        async def search(self, query: str, *, max_results: int = 5) -> tuple[WebSearchResult, ...]:
             from app.core.errors import ApplicationError
 
             raise ApplicationError(code="WEB_SEARCH_TEMPORARILY_UNAVAILABLE", status_code=503)

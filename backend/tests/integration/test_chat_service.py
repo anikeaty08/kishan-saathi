@@ -368,10 +368,11 @@ async def test_general_and_plot_chats_use_distinct_context_and_configured_model(
     )
     assert "Irrigation was completed yesterday" not in plot_request.input_text
     assert memory.searches == [(FARMER, plot.id, "What should I do next?")]
-    assert general_request.tools == ()
+    assert [tool.name for tool in general_request.tools] == ["list_my_farm_records"]
     assert [tool.name for tool in plot_request.tools] == [
         "get_plot_current_weather",
         "get_plot_forecast",
+        "list_my_farm_records",
     ]
     assert plot_reply.reminder_proposal is None
     assert repeated_plot_reply == plot_reply
@@ -669,7 +670,11 @@ async def test_stream_message_yields_text_before_persisted_result() -> None:
                 index for index, event in enumerate(events) if event["event"] == "done"
             )
             assert token_index < done_index
-            assert events[token_index]["data"] == "Check the affected leaves carefully."
+            streamed = "".join(
+                event["data"] for event in events[:done_index] if event["event"] == "token"
+            )
+            assert streamed == "Check the affected leaves carefully."
+            assert sum(1 for event in events if event["event"] == "token") > 1
             result = events[done_index]["result"]
             assert isinstance(result, dict)
             assert result["assistant_message"]["content"] == (

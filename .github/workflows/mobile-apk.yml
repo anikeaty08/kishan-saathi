@@ -1,0 +1,61 @@
+name: Build Android APK
+
+# Builds an installable APK for testing on a real phone and uploads it as a
+# workflow artifact. The beta flavor's release build is signed with the runner's
+# debug key, so it sideloads without a store keystore (uninstall an APK from a
+# different runner before installing a new one). API_BASE_URL is the public
+# backend URL, not a secret.
+
+on:
+  push:
+    branches: [main, "codex/**"]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile-apk.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      API_BASE_URL: ${{ vars.API_BASE_URL || 'https://d2t5fm7pfujqgb.cloudfront.net' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Write the build configuration
+        run: |
+          cat > config/ci.local.json <<EOF
+          {
+            "API_BASE_URL": "${API_BASE_URL}",
+            "AWS_REGION": "ap-southeast-2",
+            "APP_ENV": "production",
+            "ENABLE_PREVIEW_MODE": false
+          }
+          EOF
+
+      - name: Build the beta APK
+        run: flutter build apk --flavor beta --release --dart-define-from-file=config/ci.local.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kishan-saathi-beta-apk
+          path: mobile/build/app/outputs/flutter-apk/app-beta-release.apk
+          retention-days: 14

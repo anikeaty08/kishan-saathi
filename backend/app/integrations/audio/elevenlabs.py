@@ -169,11 +169,19 @@ def _network_error(exc: Exception) -> ApplicationError:
 def _raise_for_status(response: httpx.Response) -> None:
     if response.is_success:
         return
+    provider_code = _provider_code(response)
     logger.warning(
         "elevenlabs.request_failed",
         status_code=response.status_code,
-        provider_code=_provider_code(response),
+        provider_code=provider_code,
     )
+    # Free ElevenLabs plans cannot use library voices through the API; this needs an
+    # account change (paid plan or an owned voice), not a retry.
+    if response.status_code == 402 or provider_code in {
+        "free_users_not_allowed",
+        "paid_plan_required",
+    }:
+        raise ApplicationError(code="VOICE_PROVIDER_PLAN_REQUIRED", status_code=503)
     if response.status_code == 401:
         raise ApplicationError(code="VOICE_PROVIDER_AUTHENTICATION_FAILED", status_code=503)
     if response.status_code == 429:

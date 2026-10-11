@@ -41,6 +41,9 @@ class PaidOperationRateLimiter:
             "weather": settings.weather_requests_per_minute,
         }
         self._concurrency = asyncio.Semaphore(settings.paid_provider_max_concurrent_requests)
+        self._queue_timeout = settings.paid_provider_queue_timeout_seconds
+        self._per_farmer_limit = settings.paid_provider_max_concurrent_per_farmer
+        self._in_flight: dict[UUID, int] = defaultdict(int)
         self._lock = asyncio.Lock()
         self._events: dict[tuple[UUID, PaidOperation], deque[float]] = defaultdict(deque)
         self._database = database
@@ -54,26 +57,35 @@ class PaidOperationRateLimiter:
         now = monotonic()
         key = (farmer_id, operation)
         async with self._lock:
+            if self._in_flight[farmer_id] >= self._per_farmer_limit:
+                raise ApplicationError(code="PROVIDER_TOO_MANY_IN_FLIGHT", status_code=429)
             events = self._events[key]
             while events and events[0] <= now - 60:
                 events.popleft()
             if len(events) >= self._limits[operation]:
                 raise ApplicationError(code="PROVIDER_RATE_LIMITED", status_code=429)
             events.append(now)
-        if self._database is not None:
-            await self._reserve_shared(farmer_id, operation, self._limits[operation])
+            self._in_flight[farmer_id] += 1
         try:
-            await asyncio.wait_for(self._concurrency.acquire(), timeout=0.25)
-        except TimeoutError as exc:
-            raise ApplicationError(code="PROVIDER_BUSY", status_code=503) from exc
-        try:
-            yield
+            if self._database is not None:
+                await self._reserve_shared(farmer_id, operation, self._limits[operation])
+            try:
+                # Wait in line for a server-wide slot rather than failing other farmers
+                # the moment a few requests are already running.
+                await asyncio.wait_for(self._concurrency.acquire(), timeout=self._queue_timeout)
+            except TimeoutError as exc:
+                raise ApplicationError(code="PROVIDER_BUSY", status_code=503) from exc
+            try:
+                yield
+            finally:
+                self._concurrency.release()
         finally:
-            self._concurrency.release()
+            async with self._lock:
+                self._in_flight[farmer_id] -= 1
+                if self._in_flight[farmer_id] <= 0:
+                    del self._in_flight[farmer_id]
 
-    async def _reserve_shared(
-        self, farmer_id: UUID, operation: PaidOperation, limit: int
-    ) -> None:
+    async def _reserve_shared(self, farmer_id: UUID, operation: PaidOperation, limit: int) -> None:
         database = self._database
         if database is None:
             return
@@ -137,9 +149,7 @@ class AuthRateLimiter:
         self._limit = settings.auth_requests_per_minute
         self._ip_limit = settings.auth_ip_requests_per_minute
         configured_key = settings.auth_rate_limit_hmac_key.get_secret_value()
-        self._hmac_key = (
-            configured_key or "development-only-auth-rate-limit-key"
-        ).encode()
+        self._hmac_key = (configured_key or "development-only-auth-rate-limit-key").encode()
         self._database = database
         self._lock = asyncio.Lock()
         self._events: dict[UUID, deque[float]] = defaultdict(deque)
@@ -151,9 +161,7 @@ class AuthRateLimiter:
         return UUID(bytes=digest[:16])
 
     @asynccontextmanager
-    async def request(
-        self, subject_key: UUID, *, limit: int | None = None
-    ) -> AsyncIterator[None]:
+    async def request(self, subject_key: UUID, *, limit: int | None = None) -> AsyncIterator[None]:
         resolved_limit = limit or self._limit
         now = monotonic()
         async with self._lock:

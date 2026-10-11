@@ -84,7 +84,11 @@ class Settings(BaseSettings):
     auth_ip_requests_per_minute: int = Field(default=120, ge=1, le=1000)
     auth_rate_limit_hmac_key: SecretStr = SecretStr("")
     memory_connections_per_minute: int = Field(default=2, ge=1, le=30)
-    paid_provider_max_concurrent_requests: int = Field(default=4, ge=1, le=32)
+    # Server-wide cap on in-flight paid AI calls; extra requests queue briefly instead of
+    # failing, and each farmer may hold only a few slots so one user cannot starve others.
+    paid_provider_max_concurrent_requests: int = Field(default=48, ge=1, le=256)
+    paid_provider_queue_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+    paid_provider_max_concurrent_per_farmer: int = Field(default=3, ge=1, le=16)
     mem0_api_key: str = ""
     tavily_api_key: str = ""
 

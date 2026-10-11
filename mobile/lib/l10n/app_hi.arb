@@ -724,5 +724,6 @@
   "remove": "हटाएँ",
   "error.PROFILE_PHONE_INVALID": "सही मोबाइल नंबर दर्ज करें",
   "error.PHONE_NUMBER_IN_USE": "यह नंबर पहले से किसी दूसरे खाते से जुड़ा है",
-  "phoneNumberOptional": "मोबाइल नंबर (वैकल्पिक)"
+  "phoneNumberOptional": "मोबाइल नंबर (वैकल्पिक)",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "साथी की आवाज़ अभी उपलब्ध नहीं है। लिखित जवाब काम कर रहे हैं।"
 }

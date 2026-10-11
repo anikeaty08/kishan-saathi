@@ -656,5 +656,6 @@
   "remove": "Remove",
   "error.PROFILE_PHONE_INVALID": "Enter a valid mobile number",
   "error.PHONE_NUMBER_IN_USE": "This number is already linked to another account",
-  "phoneNumberOptional": "Mobile number (optional)"
+  "phoneNumberOptional": "Mobile number (optional)",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "Saathi's voice is unavailable right now. Text replies still work."
 }

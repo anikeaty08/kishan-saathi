@@ -717,5 +717,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "फोन नंबर",
+  "phoneNumberAdd": "नंबर जोड़ो तां जे साथी तुसेंगी फोन करी सकै",
+  "phoneNumberBody": "साथी इस नंबरै दा इस्तेमाल सिर्फ मौसम दी चेतावनी ते इलाज दी खबर लैने आस्तै फोन करने च करदा ऐ।",
+  "phoneNumberOptional": "मोबाइल नंबर (मर्जी मताबक)",
+  "error.PROFILE_PHONE_INVALID": "ठीक मोबाइल नंबर पाओ",
+  "error.PHONE_NUMBER_IN_USE": "एह् नंबर कुसै होर खाते कन्नै जुड़े दा ऐ",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "साथी दी आवाज़ हुनै उपलब्ध नेईं ऐ। लिखत जवाब कम्म करा करदे न।",
+  "remove": "हटाओ"
 }

@@ -717,5 +717,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "ફોન નંબર",
+  "phoneNumberAdd": "નંબર ઉમેરો જેથી સાથી તમને કૉલ કરી શકે",
+  "phoneNumberBody": "સાથી આ નંબરનો ઉપયોગ ફક્ત હવામાન ચેતવણીઓ અને સારવારની પૂછપરછ માટે કૉલ કરવામાં કરે છે.",
+  "phoneNumberOptional": "મોબાઇલ નંબર (વૈકલ્પિક)",
+  "error.PROFILE_PHONE_INVALID": "માન્ય મોબાઇલ નંબર દાખલ કરો",
+  "error.PHONE_NUMBER_IN_USE": "આ નંબર પહેલેથી બીજા ખાતા સાથે જોડાયેલો છે",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "સાથીનો અવાજ હાલ ઉપલબ્ધ નથી. લખાણવાળા જવાબો ચાલુ છે.",
+  "remove": "દૂર કરો"
 }

@@ -5,6 +5,7 @@ class AppConfig {
     required this.environment,
     this.enablePreviewMode = false,
     this.mapTileUrlTemplate = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    this.mapTileAttribution = 'OpenStreetMap contributors',
   });
 
   factory AppConfig.fromEnvironment() {
@@ -30,6 +31,10 @@ class AppConfig {
         'MAP_TILE_URL_TEMPLATE',
         defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       ),
+      mapTileAttribution: const String.fromEnvironment(
+        'MAP_TILE_ATTRIBUTION',
+        defaultValue: 'OpenStreetMap contributors',
+      ),
     );
     config.validateForStartup();
     return config;
@@ -40,6 +45,7 @@ class AppConfig {
   final String environment;
   final bool enablePreviewMode;
   final String mapTileUrlTemplate;
+  final String mapTileAttribution;
 
   bool get isProduction => environment.trim().toLowerCase() == 'production';
 

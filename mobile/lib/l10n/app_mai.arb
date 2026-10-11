@@ -717,5 +717,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "फोन नंबर",
+  "phoneNumberAdd": "नंबर जोड़ू जाहिसँ साथी अहाँकेँ फोन क' सकए",
+  "phoneNumberBody": "साथी ई नंबरक प्रयोग मात्र मौसमक चेतावनी आ उपचारक जानकारी लेल फोन करबामे करैत अछि।",
+  "phoneNumberOptional": "मोबाइल नंबर (वैकल्पिक)",
+  "error.PROFILE_PHONE_INVALID": "सही मोबाइल नंबर लिखू",
+  "error.PHONE_NUMBER_IN_USE": "ई नंबर पहिनहिसँ दोसर खातासँ जुड़ल अछि",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "साथीक आवाज एखन उपलब्ध नहि अछि। लिखित उत्तर काज क' रहल अछि।",
+  "remove": "हटाउ"
 }

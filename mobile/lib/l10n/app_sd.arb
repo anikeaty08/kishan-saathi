@@ -717,5 +717,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "فون نمبر",
+  "phoneNumberAdd": "نمبر شامل ڪريو ته جيئن ساٿي توهان کي ڪال ڪري سگهي",
+  "phoneNumberBody": "ساٿي هي نمبر صرف موسم جي خبرداري ۽ علاج جي خبر چار لاءِ ڪال ڪرڻ ۾ استعمال ڪري ٿو.",
+  "phoneNumberOptional": "موبائل نمبر (اختياري)",
+  "error.PROFILE_PHONE_INVALID": "صحيح موبائل نمبر داخل ڪريو",
+  "error.PHONE_NUMBER_IN_USE": "هي نمبر اڳ ۾ ئي ٻئي اڪائونٽ سان ڳنڍيل آهي",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "ساٿي جو آواز هن وقت موجود ناهي. لکيل جواب ڪم ڪري رهيا آهن.",
+  "remove": "هٽايو"
 }

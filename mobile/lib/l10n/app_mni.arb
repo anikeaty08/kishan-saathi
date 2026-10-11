@@ -717,5 +717,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "ꯐꯣꯟ ꯅꯝꯕꯔ",
+  "phoneNumberAdd": "ꯁꯥꯊꯤꯅꯥ ꯅꯍꯥꯛꯄꯨ ꯀꯣꯜ ꯇꯧꯕ ꯉꯝꯅꯕꯥ ꯅꯝꯕꯔ ꯑꯃꯥ ꯍꯥꯄꯆꯤꯟꯕꯤꯌꯨ",
+  "phoneNumberBody": "ꯁꯥꯊꯤꯅꯥ ꯅꯣꯡꯂꯩ ꯅꯨꯡꯁꯤꯠꯀꯤ ꯆꯦꯀꯁꯤꯟꯕ ꯑꯃꯁꯨꯡ ꯂꯥꯏꯌꯦꯡꯒꯤ ꯋꯥꯍꯪ ꯍꯪꯅꯕꯒꯤꯗꯃꯛ ꯈꯛꯇꯗ ꯀꯣꯜ ꯇꯧꯅꯕ ꯃꯁꯤ ꯁꯤꯖꯤꯟꯅꯩ꯫",
+  "phoneNumberOptional": "ꯃꯣꯕꯥꯏꯜ ꯅꯝꯕꯔ (ꯑꯄꯥꯝꯕ ꯃꯇꯨꯡ ꯏꯟꯅ)",
+  "error.PROFILE_PHONE_INVALID": "ꯆꯨꯝꯕ ꯃꯣꯕꯥꯏꯜ ꯅꯝꯕꯔ ꯏꯌꯨ",
+  "error.PHONE_NUMBER_IN_USE": "ꯅꯝꯕꯔ ꯃꯁꯤ ꯑꯇꯣꯞꯄ ꯑꯦꯀꯥꯎꯟꯇ ꯑꯃꯒ ꯁꯝꯃꯤꯟꯅꯔꯦ",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "ꯍꯧꯖꯤꯛ ꯁꯥꯊꯤꯒꯤ ꯈꯣꯟꯖꯦꯜ ꯐꯪꯗꯦ꯫ ꯏꯕ ꯄꯥꯎꯈꯨꯃꯁꯤꯡ ꯊꯕꯛ ꯇꯧꯔꯤ꯫",
+  "remove": "ꯂꯧꯊꯣꯛꯎ"
 }

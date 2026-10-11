@@ -1,10 +1,13 @@
-name: Build Android APK
+name: Build mobile apps
 
-# Builds an installable APK for testing on a real phone and uploads it as a
-# workflow artifact. The beta flavor's release build is signed with the runner's
-# debug key, so it sideloads without a store keystore (uninstall an APK from a
-# different runner before installing a new one). API_BASE_URL is the public
-# backend URL, not a secret.
+# Production Android APKs for real phones, built on Linux because Windows
+# Application Control on the development machine blocks Flutter's compiler.
+# Analyze and the full Flutter test suite must pass before anything is built.
+# APKs are split per CPU architecture (install app-arm64-v8a-production-release.apk
+# on any modern phone), Dart code is obfuscated, and the symbol files needed to
+# read crash stack traces are uploaded separately.
+# API_BASE_URL is the public backend URL, not a secret. Release signing uses the
+# KRISHISATHI_* repository secrets; keep the original keystore backed up offline.
 
 on:
   push:
@@ -12,19 +15,25 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/mobile-apk.yml"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: "Also compile the iOS app (unsigned; uses macOS runner minutes)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+env:
+  API_BASE_URL: ${{ vars.API_BASE_URL || 'https://d2t5fm7pfujqgb.cloudfront.net' }}
+
 jobs:
-  apk:
+  android:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: mobile
-    env:
-      API_BASE_URL: ${{ vars.API_BASE_URL || 'https://d2t5fm7pfujqgb.cloudfront.net' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,6 +41,67 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+      - name: Write the build configuration
+        run: |
+          cat > config/ci.local.json <<EOF
+          {
+            "API_BASE_URL": "${API_BASE_URL}",
+            "AWS_REGION": "ap-southeast-2",
+            "APP_ENV": "production",
+            "ENABLE_PREVIEW_MODE": false,
+            "MAP_TILE_URL_TEMPLATE": "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+            "MAP_TILE_ATTRIBUTION": "OpenStreetMap contributors, CARTO"
+          }
+          EOF
+
+      - name: Restore the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KRISHISATHI_KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 --decode > android/release.jks
+
+      - name: Build signed production APKs
+        env:
+          KRISHISATHI_KEYSTORE_FILE: release.jks
+          KRISHISATHI_KEYSTORE_PASSWORD: ${{ secrets.KRISHISATHI_KEYSTORE_PASSWORD }}
+          KRISHISATHI_KEY_ALIAS: ${{ secrets.KRISHISATHI_KEY_ALIAS }}
+          KRISHISATHI_KEY_PASSWORD: ${{ secrets.KRISHISATHI_KEY_PASSWORD }}
+        run: |
+          flutter build apk --flavor production --release --split-per-abi \
+            --obfuscate --split-debug-info=build/symbols \
+            --dart-define-from-file=config/ci.local.json
+          rm -f android/release.jks
+          ls -la build/app/outputs/flutter-apk/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kishan-saathi-production-apks
+          path: mobile/build/app/outputs/flutter-apk/*-production-release.apk
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kishan-saathi-debug-symbols
+          path: mobile/build/symbols
+          retention-days: 90
+
+  ios:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.ios }}
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
 
       - uses: subosito/flutter-action@v2
         with:
@@ -47,15 +117,22 @@ jobs:
             "API_BASE_URL": "${API_BASE_URL}",
             "AWS_REGION": "ap-southeast-2",
             "APP_ENV": "production",
-            "ENABLE_PREVIEW_MODE": false
+            "ENABLE_PREVIEW_MODE": false,
+            "MAP_TILE_URL_TEMPLATE": "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+            "MAP_TILE_ATTRIBUTION": "OpenStreetMap contributors, CARTO"
           }
           EOF
 
-      - name: Build the beta APK
-        run: flutter build apk --flavor beta --release --dart-define-from-file=config/ci.local.json
+      # Unsigned: proves the iOS app compiles. Installing on an iPhone needs an
+      # Apple Developer team for signing (TestFlight or ad hoc).
+      - name: Compile the iOS app without code signing
+        run: flutter build ios --release --no-codesign --dart-define-from-file=config/ci.local.json
+
+      - name: Package the unsigned app
+        run: cd build/ios/iphoneos && zip -qr ../../../kishan-saathi-ios-unsigned.zip Runner.app
 
       - uses: actions/upload-artifact@v4
         with:
-          name: kishan-saathi-beta-apk
-          path: mobile/build/app/outputs/flutter-apk/app-beta-release.apk
+          name: kishan-saathi-ios-unsigned
+          path: mobile/kishan-saathi-ios-unsigned.zip
           retention-days: 14

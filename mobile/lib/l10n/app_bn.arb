@@ -717,5 +717,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "ফোন নম্বর",
+  "phoneNumberAdd": "নম্বর যোগ করুন যাতে সাথী আপনাকে কল করতে পারে",
+  "phoneNumberBody": "সাথী এই নম্বর শুধু আবহাওয়ার সতর্কবার্তা ও চিকিৎসার খোঁজখবর নিতে কল করার জন্য ব্যবহার করে।",
+  "phoneNumberOptional": "মোবাইল নম্বর (ঐচ্ছিক)",
+  "error.PROFILE_PHONE_INVALID": "সঠিক মোবাইল নম্বর দিন",
+  "error.PHONE_NUMBER_IN_USE": "এই নম্বরটি অন্য একটি অ্যাকাউন্টের সাথে যুক্ত",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "সাথীর কণ্ঠ এখন উপলব্ধ নয়। লেখা উত্তর কাজ করছে।",
+  "remove": "সরান"
 }

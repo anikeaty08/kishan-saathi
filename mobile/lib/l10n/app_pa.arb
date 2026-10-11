@@ -717,5 +717,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "phoneNumber": "ਫ਼ੋਨ ਨੰਬਰ",
+  "phoneNumberAdd": "ਨੰਬਰ ਜੋੜੋ ਤਾਂ ਜੋ ਸਾਥੀ ਤੁਹਾਨੂੰ ਕਾਲ ਕਰ ਸਕੇ",
+  "phoneNumberBody": "ਸਾਥੀ ਇਸ ਨੰਬਰ ਦੀ ਵਰਤੋਂ ਸਿਰਫ਼ ਮੌਸਮ ਦੀਆਂ ਚੇਤਾਵਨੀਆਂ ਅਤੇ ਇਲਾਜ ਦੀ ਖ਼ਬਰ ਲੈਣ ਲਈ ਕਾਲ ਕਰਨ ਵਿੱਚ ਕਰਦਾ ਹੈ।",
+  "phoneNumberOptional": "ਮੋਬਾਈਲ ਨੰਬਰ (ਚੋਣਵਾਂ)",
+  "error.PROFILE_PHONE_INVALID": "ਸਹੀ ਮੋਬਾਈਲ ਨੰਬਰ ਦਰਜ ਕਰੋ",
+  "error.PHONE_NUMBER_IN_USE": "ਇਹ ਨੰਬਰ ਪਹਿਲਾਂ ਹੀ ਕਿਸੇ ਹੋਰ ਖਾਤੇ ਨਾਲ ਜੁੜਿਆ ਹੈ",
+  "error.VOICE_PROVIDER_PLAN_REQUIRED": "ਸਾਥੀ ਦੀ ਆਵਾਜ਼ ਹੁਣ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਲਿਖਤੀ ਜਵਾਬ ਚੱਲ ਰਹੇ ਹਨ।",
+  "remove": "ਹਟਾਓ"
 }

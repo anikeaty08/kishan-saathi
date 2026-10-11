@@ -121,7 +121,9 @@ flutter_native_splash:
   image_dark: assets/branding/app_icon.png
   android_12:
     color: "#F3F6EF"
-    image: assets/branding/app_icon.png
+    # Android 12+ masks the splash icon to its centre circle; this padded copy
+    # keeps the whole logo, including the wordmark, inside it.
+    image: assets/branding/splash_android12.png
     color_dark: "#14231B"
     image_dark: assets/branding/app_icon.png
 

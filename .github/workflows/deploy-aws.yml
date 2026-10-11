@@ -6,6 +6,7 @@ name: Deploy backend to AWS
 # task definition is the source of truth for env vars and secrets; this workflow
 # only swaps the image. The container runs Alembic itself on start
 # (RUN_MIGRATIONS_ON_START=1) because RDS is not reachable from the runner.
+# Requires AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY in GitHub secrets.
 
 on:
   push:
@@ -17,7 +18,6 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  id-token: write # required for OIDC federation to the AWS deploy role
   contents: read
 
 env:
@@ -29,7 +29,7 @@ env:
   CONTAINER_NAME: kishan-saathi-app
 
 jobs:
-  build-migrate-deploy:
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +37,8 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Log in to Amazon ECR
@@ -57,31 +58,12 @@ jobs:
           docker push "$REGISTRY/$ECR_REPOSITORY:latest"
           echo "image_uri=$IMAGE_URI" >> "$GITHUB_OUTPUT"
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v3
-
-      # Only for DatabaseMode=external (e.g. Supabase): a database reachable
-      # from the public internet. DatabaseMode=rds puts Postgres in a private
-      # subnet this runner cannot reach; the container migrates itself on
-      # start instead (RUN_MIGRATIONS_ON_START=1, see docker-entrypoint.sh).
-      # Leave the DATABASE_URL repository secret unset to skip this step.
-      - name: Run database migrations
-        if: ${{ secrets.DATABASE_URL != '' }}
-        working-directory: backend
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: |
-          set -euo pipefail
-          uv sync --frozen --no-dev
-          uv run --no-sync alembic upgrade head
-
-      - name: Render the live task definition with the new image
+      - name: Fetch the live task definition
         id: render
-        env:
-          IMAGE_URI: ${{ steps.build.outputs.image_uri }}
         run: |
           set -euo pipefail
-          aws ecs describe-task-definition --task-definition "$ECS_TASK_FAMILY" --query taskDefinition --output json > live-task-definition.json
+          aws ecs describe-task-definition --task-definition "$ECS_TASK_FAMILY" \
+            --query taskDefinition --output json > live-task-definition.json
           echo "path=live-task-definition.json" >> "$GITHUB_OUTPUT"
 
       - name: Point the container at the new image

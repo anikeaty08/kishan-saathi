@@ -14,3 +14,7 @@ def test_agent_and_safety_reviewer_share_the_farming_scope() -> None:
         assert topic in agent
         assert topic in reviewer
     assert "never out_of_scope" in reviewer
+
+
+def test_diagnosis_prompt_forbids_internal_ids_in_visible_text() -> None:
+    assert "Never show assessment IDs" in build_instructions(None, allow_diagnosis=True)

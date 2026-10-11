@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from typing import Annotated
 from uuid import UUID
 
+import structlog
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 from fastapi.responses import StreamingResponse
 
@@ -28,6 +29,7 @@ from app.modules.users.dependencies import get_current_farmer_id, get_user_servi
 from app.modules.users.service import UserServicePort
 
 router = APIRouter(prefix="/chats", tags=["ai-chats"])
+logger = structlog.get_logger(__name__)
 
 FarmerId = Annotated[UUID, Depends(get_current_farmer_id)]
 Service = Annotated[ChatService, Depends(get_chat_service)]
@@ -143,10 +145,15 @@ async def stream_message(
                     preferred_language=profile.preferred_language,
                     idempotency_key=idempotency_key,
                 ):
+                    if event.get("event") == "error":
+                        # The stream already answered HTTP 200, so log failures explicitly.
+                        logger.warning("chat.stream_failed", error_code=event.get("error_code"))
                     yield json.dumps(event, ensure_ascii=False) + "\n"
         except ApplicationError as exc:
+            logger.warning("chat.stream_failed", error_code=exc.code)
             yield json.dumps({"event": "error", "error_code": exc.code}) + "\n"
         except Exception:
+            logger.exception("chat.stream_crashed")
             yield json.dumps({"event": "error", "error_code": "INTERNAL_SERVER_ERROR"}) + "\n"
 
     return StreamingResponse(

@@ -1,5 +1,9 @@
 """Startup dependency container and provider/plugin bindings."""
 
+from functools import lru_cache
+from pathlib import Path
+from typing import TYPE_CHECKING
+
 from app.core.config import Settings
 from app.integrations.anthropic.client import AnthropicDirectClient
 from app.integrations.audio.calls_provider import CallingProvider, UnavailableCallingProvider
@@ -39,6 +43,9 @@ from app.integrations.weather.openweather import (
     UnavailableCurrentWeatherProvider,
 )
 from app.integrations.weather.provider import CurrentWeatherProvider, ForecastWeatherProvider
+
+if TYPE_CHECKING:
+    from app.integrations.inference.local_onnx import LocalOnnxLeafInferenceProvider
 
 
 def build_auth_provider(settings: Settings) -> AuthProvider:
@@ -87,6 +94,8 @@ def build_leaf_inference_provider(settings: Settings) -> LeafInferenceProvider:
         settings.bedrock_configured or settings.anthropic_configured
     ):
         return BedrockClaudeLeafInferenceProvider(settings, client=_claude_transport(settings))
+    if settings.leaf_inference_backend == "local_onnx":
+        return _local_classifier(settings.leaf_model_dir)
     return UnavailableLeafInferenceProvider()
 
 
@@ -104,9 +113,22 @@ def build_memory_provider(settings: Settings) -> MemoryProvider:
     return Mem0MemoryProvider(settings.mem0_api_key)
 
 
-def build_progression_provider(settings: Settings) -> ProgressionProvider:
-    """Bind visual comparison only when a Claude transport is configured."""
+@lru_cache(maxsize=2)
+def _local_classifier(model_dir: str) -> "LocalOnnxLeafInferenceProvider":
+    """One shared ONNX session per checkpoint for diagnosis and progression."""
 
+    from app.integrations.inference.local_onnx import LocalOnnxLeafInferenceProvider
+
+    return LocalOnnxLeafInferenceProvider(Path(model_dir))
+
+
+def build_progression_provider(settings: Settings) -> ProgressionProvider:
+    """Bind the trained local comparator, or Claude comparison when a transport exists."""
+
+    if settings.progression_backend == "local_onnx":
+        from app.integrations.progression.local_onnx import LocalProgressionProvider
+
+        return LocalProgressionProvider(_local_classifier(settings.leaf_model_dir))
     if not (settings.bedrock_configured or settings.anthropic_configured):
         return UnavailableProgressionProvider()
     return BedrockProgressionProvider(settings, client=_claude_transport(settings))

@@ -64,6 +64,18 @@ jobs:
           }
           EOF
 
+      # The repository's gradle.properties asks for an 8 GB heap plus 4 GB of
+      # metaspace, which with R8 on three ABIs exceeds the runner's memory and
+      # gets the build killed (exit 143). Cap it for CI only.
+      - name: Fit Gradle memory to the runner
+        run: |
+          sed -i '/^org.gradle.jvmargs=/d' android/gradle.properties
+          {
+            echo "org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC"
+            echo "kotlin.daemon.jvmargs=-Xmx1g"
+            echo "org.gradle.workers.max=2"
+          } >> android/gradle.properties
+
       - name: Restore the release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KRISHISATHI_KEYSTORE_BASE64 }}

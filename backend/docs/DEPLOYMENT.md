@@ -17,7 +17,8 @@ replacement values below.
 ## 2. Complete provider prerequisites
 
 1. **Cognito.** Locate the app client for pool `ap-northeast-1_2tJtNxZbb`. Enable
-   `USER_PASSWORD_AUTH` and refresh-token auth, and record the app client ID. Do not
+   `ALLOW_USER_AUTH` (choice-based sign-in; the pool must allow `PASSWORD` as a first
+   factor) and refresh-token auth, and record the app client ID. Do not
    create a client secret for a mobile public client.
 2. **Claude.** Either works; the backend prefers whichever is configured
    (`ANTHROPIC_API_KEY` wins over Bedrock when both are set):
@@ -25,7 +26,7 @@ replacement values below.
      [console.anthropic.com](https://console.anthropic.com), store it as
      `ANTHROPIC_API_KEY`. No AWS account relationship to worry about.
    - **Amazon Bedrock.** Request access to `global.anthropic.claude-sonnet-4-6` in
-     `ap-south-1`. Two auth modes are supported (`BedrockAuthMode` parameter in the
+     `ap-southeast-2`. Two auth modes are supported (`BedrockAuthMode` parameter in the
      CloudFormation stack, step 5): `iam` signs every request with the App Runner
      instance role's own SigV4 credentials, with no stored key at all — but this only
      works when Bedrock access lives in the **same** AWS account as the hosting
@@ -105,7 +106,7 @@ secret per value and record its ARN: `COGNITO_APP_CLIENT_ID`,
 - `DATABASE_URL`, only when `DatabaseMode=external` (skip entirely for the default
   `DatabaseMode=rds` — RDS creates its own secret for you).
 
-Create an ECR repository named `kishan-saathi-api` in `ap-south-1`.
+Create an ECR repository named `kishan-saathi-api` in `ap-southeast-2`.
 
 ## 5. Deploy the CloudFormation stack
 
@@ -117,7 +118,7 @@ aws cloudformation deploy \
   --template-file infra/aws/apprunner.cfn.yaml \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
-    ImageUri=<account>.dkr.ecr.ap-south-1.amazonaws.com/kishan-saathi-api:latest \
+    ImageUri=<account>.dkr.ecr.ap-southeast-2.amazonaws.com/kishan-saathi-api:latest \
     DatabaseMode=rds \
     DatabaseVpcId=<vpc-id> \
     DatabaseSubnetIds=<subnet-id-1>,<subnet-id-2> \

@@ -8,6 +8,7 @@ import pytest
 from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -82,6 +83,17 @@ async def test_readiness_reports_available_database() -> None:
         "object_storage": {"status": "up"},
     }
     assert database.ping_count == 1
+
+
+@pytest.mark.asyncio
+async def test_readiness_counts_a_direct_anthropic_key_as_llm_configured() -> None:
+    settings = _test_settings().model_copy(update={"anthropic_api_key": SecretStr("sk-test")})
+    app = create_app(settings, FakeDatabase())
+
+    async with LifespanManager(app):
+        response = await _get(app, "/health/ready")
+
+    assert response.json()["checks"]["llm"] == {"status": "up"}
 
 
 @pytest.mark.asyncio

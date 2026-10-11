@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     cognito_jwks_min_refresh_seconds: int = Field(default=60, ge=10, le=3600)
     cognito_jwks_max_bytes: int = Field(default=256 * 1024, ge=1024, le=1024 * 1024)
     external_request_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
-    aws_region: str = "ap-south-1"
+    aws_region: str = "ap-southeast-2"
     # Call Claude directly (api.anthropic.com), bypassing Bedrock entirely.
     # When set, this is preferred over Bedrock everywhere a Claude call is
     # made (chat, leaf-vision diagnosis, progression comparison): the same
@@ -56,12 +56,16 @@ class Settings(BaseSettings):
     # environment, or profile) instead of a Bedrock API key.
     bedrock_use_iam: bool = False
     bedrock_model_id: str = "global.anthropic.claude-sonnet-4-6"
-    bedrock_region: str = "ap-south-1"
+    bedrock_region: str = "ap-southeast-2"
     # Bedrock can spend several minutes compiling a new structured-output
     # grammar, so allow that cold path while retaining a strict upper bound.
     bedrock_request_timeout_seconds: float = Field(default=300.0, gt=5, le=600)
     bedrock_max_retries: int = Field(default=2, ge=0, le=5)
-    leaf_inference_backend: Literal["disabled", "bedrock_claude"] = "disabled"
+    leaf_inference_backend: Literal["disabled", "bedrock_claude", "local_onnx"] = "disabled"
+    # Directory holding leaf_classifier.onnx, labels.json and metrics.json (local_onnx only).
+    leaf_model_dir: str = ""
+    # claude (vision-model comparison) | local_onnx (trained classifier + symptom metrics)
+    progression_backend: Literal["claude", "local_onnx"] = "claude"
     leaf_inference_model_id: str = ""
     leaf_inference_max_tokens: int = Field(default=1500, ge=256, le=4096)
     voice_max_audio_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=25 * 1024 * 1024)
@@ -196,8 +200,27 @@ class Settings(BaseSettings):
             self.bedrock_configured or self.anthropic_configured
         ):
             raise ValueError("LEAF_INFERENCE_REQUIRES_BEDROCK")
+        if (
+            self.leaf_inference_backend == "local_onnx" or self.progression_backend == "local_onnx"
+        ) and not self.leaf_model_dir.strip():
+            raise ValueError("LEAF_MODEL_DIR_REQUIRED")
         if any(origin == "*" for origin in self.cors_allowed_origins):
             raise ValueError("CORS_WILDCARD_FORBIDDEN")
+        # A Secrets Manager "key/value" secret injected without a JSON key arrives as a
+        # whole JSON object; fail fast instead of sending it to providers as a credential.
+        for name, value in (
+            ("ANTHROPIC_API_KEY", self.anthropic_api_key.get_secret_value()),
+            ("COGNITO_APP_CLIENT_ID", self.cognito_app_client_id),
+            ("AUTH_RATE_LIMIT_HMAC_KEY", self.auth_rate_limit_hmac_key.get_secret_value()),
+            ("MEM0_API_KEY", self.mem0_api_key),
+            ("TAVILY_API_KEY", self.tavily_api_key),
+            ("ELEVENLABS_API_KEY", self.elevenlabs_api_key),
+            ("ELEVENLABS_VOICE_ID", self.elevenlabs_voice_id),
+            ("OPENWEATHER_API_KEY", self.openweather_api_key),
+        ):
+            stripped = value.strip()
+            if stripped.startswith("{") and stripped.endswith("}"):
+                raise ValueError(f"{name}_IS_A_JSON_OBJECT")
         if self.app_env == "production":
             if self.debug:
                 raise ValueError("PRODUCTION_DEBUG_FORBIDDEN")

@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --group inference
 
 COPY app ./app
 COPY migrations ./migrations
@@ -15,8 +15,9 @@ COPY docker-entrypoint.sh ./docker-entrypoint.sh
 
 RUN groupadd --system --gid 10001 krishisathi \
     && useradd --system --uid 10001 --gid krishisathi --home /app krishisathi \
+    && sed -i 's/\r$//' /app/docker-entrypoint.sh \
     && chmod 0555 /app/docker-entrypoint.sh \
-    && chown -R krishisathi:krishisathi /app
+    && mkdir -p /app/models     && chown -R krishisathi:krishisathi /app
 
 USER 10001:10001
 

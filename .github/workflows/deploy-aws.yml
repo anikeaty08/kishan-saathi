@@ -1,9 +1,11 @@
 name: Deploy backend to AWS
 
-# AWS equivalent of Render's auto-deploy-on-push: build the backend image,
-# push it to ECR, run Alembic once against the real database, then point
-# App Runner at the new image. Requires the one-time CloudFormation stack in
-# infra/aws/apprunner.cfn.yaml to already exist.
+# Build the backend image, push it to ECR, then roll the ECS Fargate service onto
+# it. App Runner is denied by this AWS organization's service control policy, so
+# the service runs on ECS behind an ALB (CloudFront in front for HTTPS). The live
+# task definition is the source of truth for env vars and secrets; this workflow
+# only swaps the image. The container runs Alembic itself on start
+# (RUN_MIGRATIONS_ON_START=1) because RDS is not reachable from the runner.
 
 on:
   push:
@@ -19,9 +21,12 @@ permissions:
   contents: read
 
 env:
-  AWS_REGION: ap-south-1
+  AWS_REGION: ap-southeast-2
   ECR_REPOSITORY: kishan-saathi-api
-  APP_RUNNER_SERVICE_ARN: ${{ secrets.APP_RUNNER_SERVICE_ARN }}
+  ECS_CLUSTER: kishan-saathi-cluster
+  ECS_SERVICE: ${{ vars.ECS_SERVICE_NAME || 'kishan-saathi-task-service-0ftxbgj2' }}
+  ECS_TASK_FAMILY: kishan-saathi-task
+  CONTAINER_NAME: kishan-saathi-app
 
 jobs:
   build-migrate-deploy:
@@ -70,22 +75,27 @@ jobs:
           uv sync --frozen --no-dev
           uv run --no-sync alembic upgrade head
 
-      - name: Update the App Runner service with the new image
+      - name: Render the live task definition with the new image
+        id: render
         env:
           IMAGE_URI: ${{ steps.build.outputs.image_uri }}
         run: |
           set -euo pipefail
-          aws apprunner update-service \
-            --service-arn "$APP_RUNNER_SERVICE_ARN" \
-            --source-configuration "{\"ImageRepository\":{\"ImageIdentifier\":\"$IMAGE_URI\",\"ImageRepositoryType\":\"ECR\"},\"AutoDeploymentsEnabled\":false}"
+          aws ecs describe-task-definition --task-definition "$ECS_TASK_FAMILY" --query taskDefinition --output json > live-task-definition.json
+          echo "path=live-task-definition.json" >> "$GITHUB_OUTPUT"
 
-      - name: Wait for the deployment to go healthy
-        run: |
-          set -euo pipefail
-          aws apprunner wait service-updated --service-arn "$APP_RUNNER_SERVICE_ARN" || true
-          STATUS=$(aws apprunner describe-service --service-arn "$APP_RUNNER_SERVICE_ARN" --query 'Service.Status' --output text)
-          echo "App Runner service status: $STATUS"
-          if [ "$STATUS" != "RUNNING" ]; then
-            echo "Deployment did not reach RUNNING; check the App Runner console for logs." >&2
-            exit 1
-          fi
+      - name: Point the container at the new image
+        id: task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: ${{ steps.render.outputs.path }}
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.build.outputs.image_uri }}
+
+      - name: Deploy to ECS and wait for a healthy service
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.task-def.outputs.task-definition }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          service: ${{ env.ECS_SERVICE }}
+          wait-for-service-stability: true

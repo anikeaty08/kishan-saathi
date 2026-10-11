@@ -19,11 +19,11 @@ Parameters:
     Type: String
     Description: >
       Full ECR image URI including tag, e.g.
-      123456789012.dkr.ecr.ap-south-1.amazonaws.com/kishan-saathi-api:latest.
+      123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/kishan-saathi-api:latest.
       The deploy workflow updates this on every push to main.
   BedrockRegion:
     Type: String
-    Default: ap-south-1
+    Default: ap-southeast-2
   BedrockModelId:
     Type: String
     Default: global.anthropic.claude-sonnet-4-6

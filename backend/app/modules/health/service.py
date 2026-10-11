@@ -45,7 +45,7 @@ class HealthService:
 
         configured = {
             "authentication": self._settings.cognito_configured,
-            "llm": self._settings.bedrock_configured,
+            "llm": self._settings.bedrock_configured or self._settings.anthropic_configured,
             "memory": bool(self._settings.mem0_api_key),
             "current_weather": self._settings.openweather_configured,
             "leaf_inference": self._leaf_inference_available,
@@ -56,9 +56,7 @@ class HealthService:
             ),
         }
         optional_checks = {"leaf_inference", "web_search", "voice"}
-        required = {
-            key: value for key, value in configured.items() if key not in optional_checks
-        }
+        required = {key: value for key, value in configured.items() if key not in optional_checks}
         checks = {
             name: DependencyCheck(
                 status=DependencyStatus.UP if available else DependencyStatus.DOWN

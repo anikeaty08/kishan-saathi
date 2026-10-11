@@ -85,8 +85,11 @@ def _scope_section(*, force_out_of_scope: bool) -> str:
             "object null."
         )
     return (
-        "Stay within farming, crops, plants, soil, farm weather and planning, the "
-        "farmer's authorized records, and KrishiSathi. If a clearly unrelated request "
+        "Farming scope includes crops, plants, soil, irrigation, pests, farm weather, crop "
+        "and mandi market prices, government farm schemes and subsidies, agricultural "
+        "advisories, farm inputs, livestock kept on the farm, the farmer's records, and "
+        "KrishiSathi. "
+        "Stay within that scope. If a clearly unrelated request "
         "reaches this stage, use disposition=out_of_scope and redirect briefly without "
         "answering it."
     )

@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "সঠিক মোবাইল নম্বর দিন",
   "error.PHONE_NUMBER_IN_USE": "এই নম্বরটি অন্য একটি অ্যাকাউন্টের সাথে যুক্ত",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "সাথীর কণ্ঠ এখন উপলব্ধ নয়। লেখা উত্তর কাজ করছে।",
-  "remove": "সরান"
+  "remove": "সরান",
+  "thinkingStage.thinking": "ভাবছে…",
+  "thinkingStage.current_weather": "এখনকার আবহাওয়া দেখছে…",
+  "thinkingStage.forecast": "আবহাওয়ার পূর্বাভাস দেখছে…",
+  "thinkingStage.farm_records": "আপনার খামারের রেকর্ড দেখছে…",
+  "thinkingStage.web_search": "ওয়েবে খুঁজছে…",
+  "thinkingStage.still_working": "এখনও কাজ চলছে…",
+  "thinkingStage.writing": "উত্তর লিখছে…"
 }

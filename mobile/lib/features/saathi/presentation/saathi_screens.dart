@@ -1143,7 +1143,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                           onFeedback: (helpful) =>
                               _setFeedback(chat.messages[index], helpful),
                         ),
-                      if (responding) const _ThinkingIndicator(),
+                      if (responding)
+                        _ThinkingIndicator(
+                          stage: controller.chatThinkingStage(chat.id),
+                        ),
                     ],
                   ),
                 ),
@@ -2498,7 +2501,10 @@ class _AssistantActions extends StatelessWidget {
 }
 
 class _ThinkingIndicator extends StatefulWidget {
-  const _ThinkingIndicator();
+  const _ThinkingIndicator({this.stage});
+
+  /// Backend progress stage, shown as a short live label next to the dots.
+  final String? stage;
 
   @override
   State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
@@ -2537,9 +2543,13 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator>
 
   @override
   Widget build(BuildContext context) {
+    final stage = widget.stage;
+    final label = stage == null
+        ? context.tr('saathiThinking')
+        : context.tr('thinkingStage.$stage');
     return Semantics(
       liveRegion: true,
-      label: context.tr('saathiThinking'),
+      label: label,
       child: Padding(
         key: const ValueKey('saathi-thinking-indicator'),
         padding: const EdgeInsets.only(bottom: 20),
@@ -2578,6 +2588,24 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator>
                 }),
               ),
             ),
+            if (stage != null) ...[
+              const SizedBox(width: 10),
+              Flexible(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    label,
+                    key: ValueKey(stage),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

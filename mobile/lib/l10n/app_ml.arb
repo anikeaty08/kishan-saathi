@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "സാധുവായ മൊബൈൽ നമ്പർ നൽകുക",
   "error.PHONE_NUMBER_IN_USE": "ഈ നമ്പർ ഇതിനകം മറ്റൊരു അക്കൗണ്ടുമായി ബന്ധിപ്പിച്ചിരിക്കുന്നു",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "സാഥിയുടെ ശബ്ദം ഇപ്പോൾ ലഭ്യമല്ല. എഴുത്തിലുള്ള മറുപടികൾ പ്രവർത്തിക്കുന്നു.",
-  "remove": "നീക്കം ചെയ്യുക"
+  "remove": "നീക്കം ചെയ്യുക",
+  "thinkingStage.thinking": "ആലോചിക്കുന്നു…",
+  "thinkingStage.current_weather": "ഇപ്പോഴത്തെ കാലാവസ്ഥ പരിശോധിക്കുന്നു…",
+  "thinkingStage.forecast": "കാലാവസ്ഥാ പ്രവചനം പരിശോധിക്കുന്നു…",
+  "thinkingStage.farm_records": "നിങ്ങളുടെ കൃഷിരേഖകൾ നോക്കുന്നു…",
+  "thinkingStage.web_search": "വെബിൽ തിരയുന്നു…",
+  "thinkingStage.still_working": "ഇപ്പോഴും പ്രവർത്തിക്കുന്നു…",
+  "thinkingStage.writing": "മറുപടി എഴുതുന്നു…"
 }

@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "थार मबाइल नम्बर हो",
   "error.PHONE_NUMBER_IN_USE": "बे नम्बरा गुबुन मोनसे एकाउन्टजों दाजाबदेरनाय",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "साथीनि गाबज्रि दा मोननो हाया। लिरनाय फिननायफोरा खामानि मावगासिनो दं।",
-  "remove": "बोखार"
+  "remove": "बोखार",
+  "thinkingStage.thinking": "सानो दं…",
+  "thinkingStage.current_weather": "दानि बेसेननि मोसौम नायो दं…",
+  "thinkingStage.forecast": "मोसौमनि सिगांनि खौरां नायो दं…",
+  "thinkingStage.farm_records": "नोंथांनि आबादनि रेकर्ड नायो दं…",
+  "thinkingStage.web_search": "वेबआव नागिरो दं…",
+  "thinkingStage.still_working": "दासिम खामानि मावो दं…",
+  "thinkingStage.writing": "फिननाय लिरो दं…"
 }

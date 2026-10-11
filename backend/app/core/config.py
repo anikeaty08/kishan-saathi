@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     # claude (vision-model comparison) | local_onnx (trained classifier + symptom metrics)
     progression_backend: Literal["claude", "local_onnx"] = "claude"
     leaf_inference_model_id: str = ""
+    # Second LLM pass that reviews chat replies. Deterministic diagnosis/treatment checks
+    # in the chat service always run; disabling this trades one model call of latency.
+    chat_safety_review_enabled: bool = True
     leaf_inference_max_tokens: int = Field(default=1500, ge=256, le=4096)
     voice_max_audio_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=25 * 1024 * 1024)
     voice_max_transcript_characters: int = Field(default=4000, ge=100, le=12000)

@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "صحیح موبائل نمبر دِیِو",
   "error.PHONE_NUMBER_IN_USE": "یہ نمبر چھُ پیٚلے بیٚیہِ اکاؤنٹس سٕتؠ جُڑیومُت",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "ساتھی سٕنز آواز چھےٚ وُنی دستیاب نہٕ۔ لیکھنہٕ واجہِ جواب چھِ کٲم کران۔",
-  "remove": "ہٹٲوِو"
+  "remove": "ہٹٲوِو",
+  "thinkingStage.thinking": "سوچان…",
+  "thinkingStage.current_weather": "وُنیُک موسم وُچھان…",
+  "thinkingStage.forecast": "موسمُک اندازٕ وُچھان…",
+  "thinkingStage.farm_records": "تُہنٛد کھیتُک ریکارڈ وُچھان…",
+  "thinkingStage.web_search": "ویب پیٹھ ژھانڈان…",
+  "thinkingStage.still_working": "وُنی چھُ کٲم پکان…",
+  "thinkingStage.writing": "جواب لیکھان…"
 }

@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "योग्य मोबाइल नंबर टाका",
   "error.PHONE_NUMBER_IN_USE": "हा नंबर आधीच दुसऱ्या खात्याशी जोडलेला आहे",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "साथीचा आवाज सध्या उपलब्ध नाही. लिखित उत्तरे सुरू आहेत.",
-  "remove": "काढून टाका"
+  "remove": "काढून टाका",
+  "thinkingStage.thinking": "विचार करत आहे…",
+  "thinkingStage.current_weather": "सध्याचे हवामान तपासत आहे…",
+  "thinkingStage.forecast": "हवामानाचा अंदाज तपासत आहे…",
+  "thinkingStage.farm_records": "तुमच्या शेताच्या नोंदी पाहत आहे…",
+  "thinkingStage.web_search": "वेबवर शोधत आहे…",
+  "thinkingStage.still_working": "अजून काम सुरू आहे…",
+  "thinkingStage.writing": "उत्तर लिहित आहे…"
 }

@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "صحيح موبائل نمبر داخل ڪريو",
   "error.PHONE_NUMBER_IN_USE": "هي نمبر اڳ ۾ ئي ٻئي اڪائونٽ سان ڳنڍيل آهي",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "ساٿي جو آواز هن وقت موجود ناهي. لکيل جواب ڪم ڪري رهيا آهن.",
-  "remove": "هٽايو"
+  "remove": "هٽايو",
+  "thinkingStage.thinking": "سوچي رهيو آهي…",
+  "thinkingStage.current_weather": "هاڻوڪو موسم ڏسي رهيو آهي…",
+  "thinkingStage.forecast": "موسم جي اڳڪٿي ڏسي رهيو آهي…",
+  "thinkingStage.farm_records": "توهان جي فارم جو رڪارڊ ڏسي رهيو آهي…",
+  "thinkingStage.web_search": "ويب تي ڳولي رهيو آهي…",
+  "thinkingStage.still_working": "اڃا ڪم جاري آهي…",
+  "thinkingStage.writing": "جواب لکي رهيو آهي…"
 }

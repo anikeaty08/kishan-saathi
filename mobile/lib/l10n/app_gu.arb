@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "માન્ય મોબાઇલ નંબર દાખલ કરો",
   "error.PHONE_NUMBER_IN_USE": "આ નંબર પહેલેથી બીજા ખાતા સાથે જોડાયેલો છે",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "સાથીનો અવાજ હાલ ઉપલબ્ધ નથી. લખાણવાળા જવાબો ચાલુ છે.",
-  "remove": "દૂર કરો"
+  "remove": "દૂર કરો",
+  "thinkingStage.thinking": "વિચારી રહ્યું છે…",
+  "thinkingStage.current_weather": "હાલનું હવામાન તપાસી રહ્યું છે…",
+  "thinkingStage.forecast": "હવામાનની આગાહી તપાસી રહ્યું છે…",
+  "thinkingStage.farm_records": "તમારા ખેતરનો રેકોર્ડ જોઈ રહ્યું છે…",
+  "thinkingStage.web_search": "વેબ પર શોધી રહ્યું છે…",
+  "thinkingStage.still_working": "હજુ કામ ચાલુ છે…",
+  "thinkingStage.writing": "જવાબ લખી રહ્યું છે…"
 }

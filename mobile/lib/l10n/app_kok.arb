@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "योग्य मोबायल क्रमांक घालात",
   "error.PHONE_NUMBER_IN_USE": "हो क्रमांक आदींच दुसऱ्या खात्याक जोडला",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "साथीचो आवाज आतां उपलब्ध ना. बरयल्लीं जापो चालू आसात.",
-  "remove": "काडून उडयात"
+  "remove": "काडून उडयात",
+  "thinkingStage.thinking": "विचार करता…",
+  "thinkingStage.current_weather": "आताचें हवामान पळयता…",
+  "thinkingStage.forecast": "हवामानाचो अदमास पळयता…",
+  "thinkingStage.farm_records": "तुमच्या शेताचें रेकॉर्ड पळयता…",
+  "thinkingStage.web_search": "वेबार सोदता…",
+  "thinkingStage.still_working": "अजून काम चालू आसा…",
+  "thinkingStage.writing": "जाप बरयता…"
 }

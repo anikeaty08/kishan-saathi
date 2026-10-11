@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "ਸਹੀ ਮੋਬਾਈਲ ਨੰਬਰ ਦਰਜ ਕਰੋ",
   "error.PHONE_NUMBER_IN_USE": "ਇਹ ਨੰਬਰ ਪਹਿਲਾਂ ਹੀ ਕਿਸੇ ਹੋਰ ਖਾਤੇ ਨਾਲ ਜੁੜਿਆ ਹੈ",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "ਸਾਥੀ ਦੀ ਆਵਾਜ਼ ਹੁਣ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਲਿਖਤੀ ਜਵਾਬ ਚੱਲ ਰਹੇ ਹਨ।",
-  "remove": "ਹਟਾਓ"
+  "remove": "ਹਟਾਓ",
+  "thinkingStage.thinking": "ਸੋਚ ਰਿਹਾ ਹੈ…",
+  "thinkingStage.current_weather": "ਹੁਣ ਦਾ ਮੌਸਮ ਵੇਖ ਰਿਹਾ ਹੈ…",
+  "thinkingStage.forecast": "ਮੌਸਮ ਦੀ ਭਵਿੱਖਬਾਣੀ ਵੇਖ ਰਿਹਾ ਹੈ…",
+  "thinkingStage.farm_records": "ਤੁਹਾਡੇ ਖੇਤ ਦਾ ਰਿਕਾਰਡ ਵੇਖ ਰਿਹਾ ਹੈ…",
+  "thinkingStage.web_search": "ਵੈੱਬ 'ਤੇ ਖੋਜ ਰਿਹਾ ਹੈ…",
+  "thinkingStage.still_working": "ਹਾਲੇ ਕੰਮ ਚੱਲ ਰਿਹਾ ਹੈ…",
+  "thinkingStage.writing": "ਜਵਾਬ ਲਿਖ ਰਿਹਾ ਹੈ…"
 }

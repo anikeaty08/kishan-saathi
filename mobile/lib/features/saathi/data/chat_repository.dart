@@ -118,6 +118,7 @@ class ChatRepository {
     String content, {
     required String idempotencyKey,
     required void Function(String delta) onDelta,
+    void Function(String stage)? onStatus,
   }) async {
     final lines = await _api.streamChatMessage(id, {
       'content': content.trim(),
@@ -128,6 +129,9 @@ class ChatRepository {
         if (line.trim().isEmpty) continue;
         final event = _map(jsonDecode(line), contract: 'chat stream event');
         switch (event['event']) {
+          case 'status':
+            final stage = event['stage'];
+            if (stage is String && stage.isNotEmpty) onStatus?.call(stage);
           case 'token':
             final delta = event['data'];
             if (delta is String && delta.isNotEmpty) onDelta(delta);

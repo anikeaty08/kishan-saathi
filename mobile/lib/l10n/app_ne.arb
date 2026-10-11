@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "मान्य मोबाइल नम्बर लेख्नुहोस्",
   "error.PHONE_NUMBER_IN_USE": "यो नम्बर पहिले नै अर्को खातासँग जोडिएको छ",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "साथीको आवाज अहिले उपलब्ध छैन। लिखित जवाफहरू चलिरहेका छन्।",
-  "remove": "हटाउनुहोस्"
+  "remove": "हटाउनुहोस्",
+  "thinkingStage.thinking": "सोच्दैछ…",
+  "thinkingStage.current_weather": "अहिलेको मौसम हेर्दैछ…",
+  "thinkingStage.forecast": "मौसम पूर्वानुमान हेर्दैछ…",
+  "thinkingStage.farm_records": "तपाईंको खेतको रेकर्ड हेर्दैछ…",
+  "thinkingStage.web_search": "वेबमा खोज्दैछ…",
+  "thinkingStage.still_working": "अझै काम भइरहेको छ…",
+  "thinkingStage.writing": "जवाफ लेख्दैछ…"
 }

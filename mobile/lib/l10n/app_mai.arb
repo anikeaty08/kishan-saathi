@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "सही मोबाइल नंबर लिखू",
   "error.PHONE_NUMBER_IN_USE": "ई नंबर पहिनहिसँ दोसर खातासँ जुड़ल अछि",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "साथीक आवाज एखन उपलब्ध नहि अछि। लिखित उत्तर काज क' रहल अछि।",
-  "remove": "हटाउ"
+  "remove": "हटाउ",
+  "thinkingStage.thinking": "सोचि रहल अछि…",
+  "thinkingStage.current_weather": "एखनुक मौसम देखि रहल अछि…",
+  "thinkingStage.forecast": "मौसमक पूर्वानुमान देखि रहल अछि…",
+  "thinkingStage.farm_records": "अहाँक खेतक रिकॉर्ड देखि रहल अछि…",
+  "thinkingStage.web_search": "वेब पर खोजि रहल अछि…",
+  "thinkingStage.still_working": "एखनो काज चलि रहल अछि…",
+  "thinkingStage.writing": "उत्तर लिखि रहल अछि…"
 }

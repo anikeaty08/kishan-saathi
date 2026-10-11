@@ -3,9 +3,9 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from time import monotonic
 from typing import Any, TypeVar
 from uuid import UUID
@@ -181,6 +181,7 @@ class BedrockConverseProvider(LLMProvider):
         self._client = client or BedrockConverseClient(settings)
         self._model = settings.effective_llm_model_id
         self._usage_sink = usage_sink or NullAIUsageSink()
+        self._safety_review_enabled = settings.chat_safety_review_enabled
 
     async def respond(self, request: LLMRequest, *, model: str) -> LLMResult:
         started = monotonic()
@@ -249,6 +250,23 @@ class BedrockConverseProvider(LLMProvider):
                         raise BedrockFailure(BedrockFailureKind.INVALID_RESPONSE) from exc
             if reply is None:
                 raise BedrockFailure(BedrockFailureKind.INVALID_RESPONSE)
+            if not self._safety_review_enabled:
+                # The chat service's deterministic diagnosis and treatment checks still run
+                # on every reply; only the second LLM review pass is skipped.
+                await self._observe(
+                    usage,
+                    farmer_id=request.farmer_id,
+                    operation="chat_response",
+                    model=model,
+                    provider_response_id=response_id,
+                    started=started,
+                )
+                return LLMResult(
+                    reply=reply,
+                    provider_response_id=response_id,
+                    model=model,
+                    policy_reviewed=True,
+                )
             safety_started = monotonic()
             review, _, safety_usage = await self._structured_call(
                 output_model=SafetyReview,
@@ -310,22 +328,40 @@ class BedrockConverseProvider(LLMProvider):
         partial diagnosis or treatment instruction.
         """
 
-        task = asyncio.create_task(self.respond(request, model=model))
+        stages: asyncio.Queue[str] = asyncio.Queue()
+        tracked = replace(
+            request,
+            tools=tuple(_reporting_tool(tool, stages.put_nowait) for tool in request.tools),
+        )
+        yield _status_event("thinking")
+        task = asyncio.create_task(self.respond(tracked, model=model))
+        next_stage: asyncio.Future[str] | None = None
         try:
             while True:
-                try:
-                    result = await asyncio.wait_for(asyncio.shield(task), timeout=15)
+                next_stage = next_stage or asyncio.ensure_future(stages.get())
+                waiters: set[asyncio.Future[Any]] = {task, next_stage}
+                done, _ = await asyncio.wait(
+                    waiters, timeout=15, return_when=asyncio.FIRST_COMPLETED
+                )
+                if next_stage in done:
+                    yield _status_event(next_stage.result())
+                    next_stage = None
+                    continue
+                if task in done:
                     break
-                except TimeoutError:
-                    yield {"event": "status", "status": "Still working..."}
+                yield _status_event("still_working")
+            result = task.result()
         except ApplicationError as exc:
             yield {"event": "error", "error_code": exc.code}
             return
         finally:
+            if next_stage is not None:
+                next_stage.cancel()
             if not task.done():
                 task.cancel()
                 with suppress(asyncio.CancelledError):
                     await task
+        yield _status_event("writing")
         yield {"event": "token", "data": result.reply.short_answer}
         yield {
             "event": "done",
@@ -718,3 +754,49 @@ def _llm_error(
     if fallback_code is not None:
         code = fallback_code
     return ApplicationError(code=code, status_code=status)
+
+
+# Farmer-visible progress stages ("thinking" steps). The mobile app localizes them by
+# stage; the English status text is a fallback for older clients.
+_STAGE_TEXT = {
+    "thinking": "Thinking...",
+    "current_weather": "Checking current weather...",
+    "forecast": "Checking the forecast...",
+    "farm_records": "Looking at your farm records...",
+    "web_search": "Searching the web...",
+    "still_working": "Still working...",
+    "writing": "Writing the answer...",
+}
+_TOOL_STAGES = {
+    "get_plot_current_weather": "current_weather",
+    "get_plot_forecast": "forecast",
+    "list_my_farm_records": "farm_records",
+    "web_search": "web_search",
+}
+
+
+def _status_event(stage: str) -> dict[str, Any]:
+    return {"event": "status", "stage": stage, "status": _STAGE_TEXT.get(stage, "Working...")}
+
+
+def _reporting_tool(tool: LLMTool, report: Callable[[str], None]) -> LLMTool:
+    """Wrap a tool so each call reports its progress stage before running."""
+
+    stage = _TOOL_STAGES.get(tool.name, "thinking")
+    if tool.execute is not None:
+        execute = tool.execute
+
+        async def run() -> str:
+            report(stage)
+            return await execute()
+
+        return replace(tool, execute=run)
+    if tool.execute_with_query is not None:
+        execute_with_query = tool.execute_with_query
+
+        async def run_with_query(query: str) -> str:
+            report(stage)
+            return await execute_with_query(query)
+
+        return replace(tool, execute_with_query=run_with_query)
+    return tool

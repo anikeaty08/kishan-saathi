@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "শুদ্ধ মোবাইল নম্বৰ দিয়ক",
   "error.PHONE_NUMBER_IN_USE": "এই নম্বৰ আন এটা একাউণ্টৰ সৈতে সংযুক্ত হৈ আছে",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "সাথীৰ মাত এতিয়া উপলব্ধ নহয়। লিখিত উত্তৰ চলি আছে।",
-  "remove": "আঁতৰাওক"
+  "remove": "আঁতৰাওক",
+  "thinkingStage.thinking": "ভাবি আছে…",
+  "thinkingStage.current_weather": "এতিয়াৰ বতৰ চাই আছে…",
+  "thinkingStage.forecast": "বতৰৰ পূৰ্বাভাস চাই আছে…",
+  "thinkingStage.farm_records": "আপোনাৰ খেতিৰ ৰেকৰ্ড চাই আছে…",
+  "thinkingStage.web_search": "ৱেবত বিচাৰি আছে…",
+  "thinkingStage.still_working": "এতিয়াও কাম চলি আছে…",
+  "thinkingStage.writing": "উত্তৰ লিখি আছে…"
 }

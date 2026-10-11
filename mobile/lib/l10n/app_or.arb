@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "ସଠିକ୍ ମୋବାଇଲ୍ ନମ୍ବର ଦିଅନ୍ତୁ",
   "error.PHONE_NUMBER_IN_USE": "ଏହି ନମ୍ବର ପୂର୍ବରୁ ଅନ୍ୟ ଏକ ଆକାଉଣ୍ଟ ସହ ଯୋଡ଼ା ହୋଇଛି",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "ସାଥୀଙ୍କ ସ୍ୱର ଏବେ ଉପଲବ୍ଧ ନାହିଁ। ଲିଖିତ ଉତ୍ତର କାମ କରୁଛି।",
-  "remove": "ହଟାନ୍ତୁ"
+  "remove": "ହଟାନ୍ତୁ",
+  "thinkingStage.thinking": "ଭାବୁଛି…",
+  "thinkingStage.current_weather": "ଏବେର ପାଣିପାଗ ଦେଖୁଛି…",
+  "thinkingStage.forecast": "ପାଣିପାଗ ପୂର୍ବାନୁମାନ ଦେଖୁଛି…",
+  "thinkingStage.farm_records": "ଆପଣଙ୍କ ଚାଷ ରେକର୍ଡ ଦେଖୁଛି…",
+  "thinkingStage.web_search": "ୱେବରେ ଖୋଜୁଛି…",
+  "thinkingStage.still_working": "ଏବେ ବି କାମ ଚାଲିଛି…",
+  "thinkingStage.writing": "ଉତ୍ତର ଲେଖୁଛି…"
 }

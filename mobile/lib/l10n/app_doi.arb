@@ -725,5 +725,12 @@
   "error.PROFILE_PHONE_INVALID": "ठीक मोबाइल नंबर पाओ",
   "error.PHONE_NUMBER_IN_USE": "एह् नंबर कुसै होर खाते कन्नै जुड़े दा ऐ",
   "error.VOICE_PROVIDER_PLAN_REQUIRED": "साथी दी आवाज़ हुनै उपलब्ध नेईं ऐ। लिखत जवाब कम्म करा करदे न।",
-  "remove": "हटाओ"
+  "remove": "हटाओ",
+  "thinkingStage.thinking": "सोचा करदा ऐ…",
+  "thinkingStage.current_weather": "हुनै दा मौसम दिक्खा करदा ऐ…",
+  "thinkingStage.forecast": "मौसम दा अनुमान दिक्खा करदा ऐ…",
+  "thinkingStage.farm_records": "तुंदे खेतरै दा रिकार्ड दिक्खा करदा ऐ…",
+  "thinkingStage.web_search": "वेब पर खोजा करदा ऐ…",
+  "thinkingStage.still_working": "हल्लै कम्म चला करदा ऐ…",
+  "thinkingStage.writing": "जवाब लिखा करदा ऐ…"
 }

@@ -121,6 +121,8 @@ class AppController extends ChangeNotifier {
   List<DiagnosisCaseModel> diagnoses = const [];
   List<ChatThreadModel> chats = const [];
   final Map<String, Set<String>> _activeChatRequestIds = {};
+  // Latest "thinking" stage the backend reported for a chat's in-flight reply.
+  final Map<String, String> _chatThinkingStages = {};
   final Map<String, int?> _chatNextBeforeSequence = {};
   final Set<String> _loadingOlderChatIds = {};
   final Map<String, String> _chatDrafts = {};
@@ -1948,6 +1950,10 @@ class AppController extends ChangeNotifier {
   bool isChatResponding(String chatId) =>
       _activeChatRequestIds[chatId]?.isNotEmpty ?? false;
 
+  /// What Saathi is doing right now (e.g. `forecast`, `web_search`), until the
+  /// first words of the reply arrive.
+  String? chatThinkingStage(String chatId) => _chatThinkingStages[chatId];
+
   Future<void> retryChatMessage(String chatId, String messageId) async {
     final chatIndex = chats.indexWhere((chat) => chat.id == chatId);
     if (chatIndex < 0) return;
@@ -1995,7 +2001,13 @@ class AppController extends ChangeNotifier {
         chatId,
         content,
         idempotencyKey: idempotencyKey,
+        onStatus: (stage) {
+          if (assistantAdded) return;
+          _chatThinkingStages[chatId] = stage;
+          notifyListeners();
+        },
         onDelta: (delta) {
+          _chatThinkingStages.remove(chatId);
           if (!assistantAdded) {
             assistantAdded = true;
             _appendChatMessage(
@@ -2042,6 +2054,7 @@ class AppController extends ChangeNotifier {
       }
       rethrow;
     } finally {
+      _chatThinkingStages.remove(chatId);
       final active = _activeChatRequestIds[chatId];
       active?.remove(idempotencyKey);
       if (active?.isEmpty ?? false) _activeChatRequestIds.remove(chatId);

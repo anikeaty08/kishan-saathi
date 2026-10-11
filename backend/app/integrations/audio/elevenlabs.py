@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
+import structlog
 
 from app.core.config import Settings
 from app.core.errors import ApplicationError
@@ -25,6 +26,7 @@ from app.integrations.audio.provider import (
 )
 
 _BASE_URL = "https://api.elevenlabs.io"
+logger = structlog.get_logger(__name__)
 
 
 class ElevenLabsAudioProvider:
@@ -165,6 +167,11 @@ def _network_error(exc: Exception) -> ApplicationError:
 def _raise_for_status(response: httpx.Response) -> None:
     if response.is_success:
         return
+    logger.warning(
+        "elevenlabs.request_failed",
+        status_code=response.status_code,
+        provider_code=_provider_code(response),
+    )
     if response.status_code == 401:
         raise ApplicationError(code="VOICE_PROVIDER_AUTHENTICATION_FAILED", status_code=503)
     if response.status_code == 429:
@@ -174,3 +181,14 @@ def _raise_for_status(response: httpx.Response) -> None:
     if response.status_code >= 500:
         raise ApplicationError(code="VOICE_PROVIDER_ERROR", status_code=502)
     raise ApplicationError(code="VOICE_PROVIDER_ERROR", status_code=502)
+
+
+def _provider_code(response: httpx.Response) -> str | None:
+    """ElevenLabs' machine-readable error status (e.g. voice_not_found); never free text."""
+
+    try:
+        detail = response.json().get("detail")
+    except (httpx.ResponseNotRead, ValueError, AttributeError):
+        return None
+    status = detail.get("status") if isinstance(detail, dict) else None
+    return status if isinstance(status, str) and status.replace("_", "").isalnum() else None

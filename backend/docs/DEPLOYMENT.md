@@ -1,5 +1,36 @@
 # AWS Deployment Runbook
 
+## Current production setup (ECS) — read this first
+
+App Runner is **denied** by the AWS organization's service control policy for account
+`406169239164`, so production runs on ECS Fargate in `ap-southeast-2`:
+
+- Cluster `kishan-saathi-cluster`, task family `kishan-saathi-task`, container
+  `kishan-saathi-app`, private RDS `kishan-saathi-db`, bucket `kishan-saathi-storage`.
+- ALB `kishan-saathi-api` accepts only CloudFront (managed prefix list plus an
+  `X-Origin-Verify` header whose value lives in `kishan/cloudfront-origin-verify`).
+- Public HTTPS URL: CloudFront distribution `E31BO88823LWTF`
+  (`https://d2t5fm7pfujqgb.cloudfront.net`). Build the mobile app with this
+  `API_BASE_URL`.
+- The `kishan/*` secrets are Secrets Manager key/value secrets, so every task-definition
+  secret must name its JSON key: `<secret-arn>:kishan/<name>::`. Without the key the
+  app receives the JSON object, and settings now refuse to start (`*_IS_A_JSON_OBJECT`).
+- `RUN_MIGRATIONS_ON_START=1`; the container migrates RDS on boot.
+- Trained leaf model: set `LEAF_INFERENCE_BACKEND=local_onnx`,
+  `PROGRESSION_BACKEND=local_onnx`, `LEAF_MODEL_DIR=/app/models/leaf` and
+  `LEAF_MODEL_S3_URI=s3://kishan-saathi-storage/models/leaf/<run>`; the container
+  downloads the checkpoint at start. Use `bedrock_claude` / `claude` to go back to
+  Claude vision.
+- `.github/workflows/deploy-aws.yml` swaps only the image in the live task definition.
+
+Train a checkpoint with `training/train_leaf_classifier.py` (official PlantWild v1
+split; the run deployed on 2026-10-11 scored 76.1% top-1 / 96.0% top-5 / 0.728
+macro-F1 on the held-out test split) and upload `leaf_classifier.onnx`,
+`labels.json` and `metrics.json` to the S3 prefix. PlantWild is CC-BY-NC-ND-4.0:
+check the licence before commercial use.
+
+The sections below describe the original App Runner stack and remain for reference.
+
 The backend runs as one Docker container on AWS App Runner, pulling the image from
 Amazon ECR. A push to `main` builds and pushes the image, runs the database migration
 (from the container itself on start for the default private-RDS setup, or from this

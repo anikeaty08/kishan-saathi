@@ -118,7 +118,9 @@ def main() -> None:
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--arch", default="convnext_tiny")
-    parser.add_argument("--epochs", type=int, default=12)
+    parser.add_argument(
+        "--epochs", type=int, default=12, help="0 evaluates and exports an existing best.pt"
+    )
     parser.add_argument("--batch", type=int, default=24)
     parser.add_argument("--size", type=int, default=224)
     parser.add_argument("--lr", type=float, default=2e-4)
@@ -184,18 +186,21 @@ def main() -> None:
     loader_args = dict(
         num_workers=args.workers, pin_memory=True, persistent_workers=args.workers > 0
     )
+    # Evaluation-only runs stay in-process: spawning workers late can fail on
+    # memory-constrained Windows machines after a long training run.
+    eval_args = loader_args if args.epochs else dict(num_workers=0, pin_memory=True)
     train_loader = DataLoader(
         LeafDataset(train_items, train_tf), args.batch, shuffle=True, drop_last=True, **loader_args
     )
-    val_loader = DataLoader(LeafDataset(val_items, eval_tf), args.batch * 2, **loader_args)
-    test_loader = DataLoader(LeafDataset(test_items, eval_tf), args.batch * 2, **loader_args)
+    val_loader = DataLoader(LeafDataset(val_items, eval_tf), args.batch * 2, **eval_args)
+    test_loader = DataLoader(LeafDataset(test_items, eval_tf), args.batch * 2, **eval_args)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = timm.create_model(
         args.arch, pretrained=True, num_classes=len(classes), drop_path_rate=0.1
     ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.05)
-    steps = args.epochs * len(train_loader)
+    steps = max(1, args.epochs * len(train_loader))
     scheduler = torch.optim.lr_scheduler.OneCycleLR(
         optimizer, max_lr=args.lr, total_steps=steps, pct_start=0.1
     )
@@ -204,6 +209,11 @@ def main() -> None:
 
     args.out.mkdir(parents=True, exist_ok=True)
     best, started = 0.0, time.time()
+    if args.epochs == 0:
+        if not (args.out / "best.pt").is_file():
+            raise SystemExit("--epochs 0 needs an existing best.pt in --out")
+        model.load_state_dict(torch.load(args.out / "best.pt", map_location=device))
+        best, _, _, _ = evaluate(model, val_loader, device)
     for epoch in range(1, args.epochs + 1):
         model.train()
         running = 0.0

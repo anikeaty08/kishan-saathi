@@ -664,5 +664,6 @@
   "thinkingStage.farm_records": "Looking at your farm records…",
   "thinkingStage.web_search": "Searching the web…",
   "thinkingStage.still_working": "Still working…",
-  "thinkingStage.writing": "Writing the answer…"
+  "thinkingStage.writing": "Writing the answer…",
+  "noMessagesYet": "No messages yet"
 }

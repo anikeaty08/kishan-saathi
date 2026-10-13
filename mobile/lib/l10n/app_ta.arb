@@ -732,5 +732,6 @@
   "thinkingStage.farm_records": "உங்கள் பண்ணைப் பதிவுகளைப் பார்க்கிறது…",
   "thinkingStage.web_search": "இணையத்தில் தேடுகிறது…",
   "thinkingStage.still_working": "இன்னும் வேலை நடக்கிறது…",
-  "thinkingStage.writing": "பதில் எழுதுகிறது…"
+  "thinkingStage.writing": "பதில் எழுதுகிறது…",
+  "noMessagesYet": "இதுவரை செய்திகள் இல்லை"
 }

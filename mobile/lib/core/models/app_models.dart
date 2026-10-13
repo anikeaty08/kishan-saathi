@@ -596,6 +596,8 @@ class ChatThreadModel {
     this.effectiveFarmId,
     this.effectivePlotId,
     this.archived = false,
+    this.lastMessagePreview,
+    this.lastMessageAt,
   });
 
   final String id;
@@ -609,6 +611,10 @@ class ChatThreadModel {
   final String? effectivePlotId;
   final bool archived;
   final List<ChatMessageModel> messages;
+
+  /// Server-provided latest message, used by lists before history is loaded.
+  final String? lastMessagePreview;
+  final DateTime? lastMessageAt;
 
   String get contextScope {
     if (scope == 'scan') return 'scan';
@@ -642,6 +648,8 @@ class ChatThreadModel {
         : effectivePlotId ?? this.effectivePlotId,
     archived: archived ?? this.archived,
     messages: messages ?? this.messages,
+    lastMessagePreview: lastMessagePreview,
+    lastMessageAt: lastMessageAt,
   );
 }
 

@@ -732,5 +732,6 @@
   "thinkingStage.farm_records": "আপনার খামারের রেকর্ড দেখছে…",
   "thinkingStage.web_search": "ওয়েবে খুঁজছে…",
   "thinkingStage.still_working": "এখনও কাজ চলছে…",
-  "thinkingStage.writing": "উত্তর লিখছে…"
+  "thinkingStage.writing": "উত্তর লিখছে…",
+  "noMessagesYet": "এখনও কোনো বার্তা নেই"
 }

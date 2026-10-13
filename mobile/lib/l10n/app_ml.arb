@@ -732,5 +732,6 @@
   "thinkingStage.farm_records": "നിങ്ങളുടെ കൃഷിരേഖകൾ നോക്കുന്നു…",
   "thinkingStage.web_search": "വെബിൽ തിരയുന്നു…",
   "thinkingStage.still_working": "ഇപ്പോഴും പ്രവർത്തിക്കുന്നു…",
-  "thinkingStage.writing": "മറുപടി എഴുതുന്നു…"
+  "thinkingStage.writing": "മറുപടി എഴുതുന്നു…",
+  "noMessagesYet": "ഇതുവരെ സന്ദേശങ്ങളൊന്നുമില്ല"
 }

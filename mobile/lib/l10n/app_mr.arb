@@ -732,5 +732,6 @@
   "thinkingStage.farm_records": "तुमच्या शेताच्या नोंदी पाहत आहे…",
   "thinkingStage.web_search": "वेबवर शोधत आहे…",
   "thinkingStage.still_working": "अजून काम सुरू आहे…",
-  "thinkingStage.writing": "उत्तर लिहित आहे…"
+  "thinkingStage.writing": "उत्तर लिहित आहे…",
+  "noMessagesYet": "अद्याप कोणतेही संदेश नाहीत"
 }

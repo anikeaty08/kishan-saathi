@@ -154,7 +154,20 @@ class ChatService:
             offset=offset,
         )
         scopes = await self._repository.effective_scope_ids(farmer_id, chats)
-        return [self._response(chat, scopes[chat.id]) for chat in chats]
+        latest = await self._repository.latest_messages(farmer_id, [chat.id for chat in chats])
+        responses = []
+        for chat in chats:
+            response = self._response(chat, scopes[chat.id])
+            if (message := latest.get(chat.id)) is not None:
+                response = response.model_copy(
+                    update={
+                        "last_message_preview": " ".join(message.content.split())[:160],
+                        "last_message_role": message.role,
+                        "last_message_at": message.created_at,
+                    }
+                )
+            responses.append(response)
+        return responses
 
     async def get_chat(self, farmer_id: UUID, chat_id: UUID) -> ChatDetailResponse:
         chat = await self._chat(farmer_id, chat_id)

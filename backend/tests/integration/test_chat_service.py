@@ -822,3 +822,43 @@ def _farmer(farmer_id: UUID, suffix: str) -> FarmerProfile:
         cognito_username=f"{suffix}@example.com",
         email=f"{suffix}@example.com",
     )
+
+
+@pytest.mark.asyncio
+async def test_chat_list_carries_each_conversations_latest_message() -> None:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with sessions() as session:
+            session.add(_farmer(FARMER, "preview"))
+            await session.commit()
+            service = _chat_service(session, CapturingLLM())
+            talked = await service.create_chat(FARMER, ChatCreate(scope_type=ChatScope.GENERAL))
+            empty = await service.create_chat(FARMER, ChatCreate(scope_type=ChatScope.GENERAL))
+            for sequence, role, content in (
+                (1, "user", "Should I water today?"),
+                (2, "assistant", "Yes,   water   in the\nmorning."),
+            ):
+                session.add(
+                    ChatMessage(
+                        farmer_id=FARMER,
+                        chat_id=talked.id,
+                        sequence=sequence,
+                        role=role,
+                        content=content,
+                    )
+                )
+            await session.commit()
+
+            listed = {
+                chat.id: chat for chat in await service.list_chats(FARMER, include_archived=False)
+            }
+
+            assert listed[talked.id].last_message_preview == "Yes, water in the morning."
+            assert listed[talked.id].last_message_role == "assistant"
+            assert listed[talked.id].last_message_at is not None
+            assert listed[empty.id].last_message_preview is None
+    finally:
+        await engine.dispose()

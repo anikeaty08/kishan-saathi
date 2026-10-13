@@ -105,7 +105,8 @@ def _diagnosis_section(*, allow_diagnosis: bool) -> str:
             "diagnosis_discussion with the exact assessment ID, crop, disease label, and "
             "confidence from the relevant VERIFIED_CONTEXT assessment. In free-text fields, use "
             "only the exact disease label from that structured diagnosis_discussion; do not "
-            "abbreviate, translate, alter, or add another label. "
+            "abbreviate, translate, alter, or add another label. Never show assessment IDs, "
+            "image IDs, or any other internal identifier in farmer-visible text. "
         )
     return (
         "No trained classifier assessment is authorized for this turn. Do not name, "

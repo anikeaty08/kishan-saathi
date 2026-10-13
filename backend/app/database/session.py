@@ -14,6 +14,11 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.core.config import Settings
+from app.database.credentials import (
+    RotatingSecretPassword,
+    attach_rotating_password,
+    secrets_manager_fetcher,
+)
 
 
 class DatabasePort(Protocol):
@@ -39,6 +44,14 @@ class Database:
             pool_size=settings.database_pool_size,
             max_overflow=settings.database_max_overflow,
         )
+        if settings.database_password_secret_id.strip():
+            attach_rotating_password(
+                self._engine.sync_engine,
+                RotatingSecretPassword(
+                    settings.database_password_secret_id.strip(),
+                    fetch=secrets_manager_fetcher(settings.aws_region),
+                ),
+            )
         self._sessions = async_sessionmaker(
             bind=self._engine,
             class_=AsyncSession,

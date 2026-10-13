@@ -732,5 +732,11 @@
   "thinkingStage.farm_records": "ನಿಮ್ಮ ಜಮೀನಿನ ದಾಖಲೆಗಳನ್ನು ನೋಡುತ್ತಿದೆ…",
   "thinkingStage.web_search": "ವೆಬ್‌ನಲ್ಲಿ ಹುಡುಕುತ್ತಿದೆ…",
   "thinkingStage.still_working": "ಇನ್ನೂ ಕೆಲಸ ನಡೆಯುತ್ತಿದೆ…",
-  "thinkingStage.writing": "ಉತ್ತರ ಬರೆಯುತ್ತಿದೆ…"
+  "thinkingStage.writing": "ಉತ್ತರ ಬರೆಯುತ್ತಿದೆ…",
+  "deleteAccount": "ಖಾತೆ ಅಳಿಸಿ",
+  "deleteAccountSubtitle": "ನಿಮ್ಮ ಖಾತೆ ಮತ್ತು ಡೇಟಾವನ್ನು ಶಾಶ್ವತವಾಗಿ ತೆಗೆದುಹಾಕಿ",
+  "deleteAccountTitle": "ನಿಮ್ಮ ಖಾತೆಯನ್ನು ಅಳಿಸಬೇಕೆ?",
+  "deleteAccountBody": "ಇದರಿಂದ ನಿಮ್ಮ ಜಮೀನುಗಳು, ಪ್ಲಾಟ್‌ಗಳು, ಬೆಳೆಗಳು, ಚಾಟ್‌ಗಳು, ಎಲೆ ಪರಿಶೀಲನೆಗಳು, ಫೋಟೋಗಳು, ಉಳಿಸಿದ ನೆನಪುಗಳು ಮತ್ತು ಸೈನ್-ಇನ್ ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲ್ಪಡುತ್ತವೆ. ಇದನ್ನು ಹಿಂಪಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.",
+  "deleteAccountConfirm": "ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಿ",
+  "accountDeleted": "ನಿಮ್ಮ ಖಾತೆಯನ್ನು ಅಳಿಸಲಾಗಿದೆ"
 }

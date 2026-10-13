@@ -209,6 +209,12 @@ class ProfileScreen extends StatelessWidget {
                     }),
                     onTap: () => context.push('/settings/memory'),
                   ),
+                  _SettingsTile(
+                    icon: LucideIcons.userX,
+                    title: context.tr('deleteAccount'),
+                    subtitle: context.tr('deleteAccountSubtitle'),
+                    onTap: () => _confirmDeleteAccount(context),
+                  ),
                 ],
               ),
               _SettingsSection(
@@ -355,6 +361,60 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
     ).whenComplete(text.dispose);
+  }
+
+  void _confirmDeleteAccount(BuildContext context) {
+    var deleting = false;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          icon: const Icon(LucideIcons.triangleAlert, color: AppColors.danger),
+          title: Text(context.tr('deleteAccountTitle')),
+          content: Text(context.tr('deleteAccountBody')),
+          actions: [
+            TextButton(
+              onPressed: deleting ? null : () => Navigator.pop(dialogContext),
+              child: Text(context.tr('cancel')),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              onPressed: deleting
+                  ? null
+                  : () async {
+                      setDialogState(() => deleting = true);
+                      try {
+                        await context.read<AppController>().deleteAccount();
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                        if (context.mounted) {
+                          showAppSnackBar(
+                            context,
+                            context.tr('accountDeleted'),
+                            success: true,
+                          );
+                          context.go('/welcome');
+                        }
+                      } on ApiException catch (error) {
+                        setDialogState(() => deleting = false);
+                        if (dialogContext.mounted) {
+                          showAppSnackBar(
+                            dialogContext,
+                            dialogContext.localizedError(error),
+                          );
+                        }
+                      }
+                    },
+              child: deleting
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(context.tr('deleteAccountConfirm')),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _confirmSignOut(BuildContext context) {

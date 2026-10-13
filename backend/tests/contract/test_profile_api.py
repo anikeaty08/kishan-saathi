@@ -58,6 +58,9 @@ class FakeAuthProvider(AuthProvider):
     async def update_name(self, access_token: str, name: str) -> None:
         del access_token, name
 
+    async def delete_user(self, access_token: str) -> None:
+        del access_token
+
     async def close(self) -> None:
         self.closed = True
 

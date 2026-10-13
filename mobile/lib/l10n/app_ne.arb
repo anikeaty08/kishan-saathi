@@ -733,5 +733,11 @@
   "thinkingStage.web_search": "वेबमा खोज्दैछ…",
   "thinkingStage.still_working": "अझै काम भइरहेको छ…",
   "thinkingStage.writing": "जवाफ लेख्दैछ…",
+  "deleteAccount": "खाता मेटाउनुहोस्",
+  "deleteAccountSubtitle": "तपाईंको खाता र डेटा स्थायी रूपमा हटाउनुहोस्",
+  "deleteAccountTitle": "के तपाईं आफ्नो खाता मेटाउन चाहनुहुन्छ?",
+  "deleteAccountBody": "यसले तपाईंका खेत, प्लट, बाली, च्याट, पातको जाँच, फोटो, सुरक्षित सम्झना र साइन-इन स्थायी रूपमा मेटाउँछ। यसलाई फिर्ता गर्न सकिँदैन।",
+  "deleteAccountConfirm": "स्थायी रूपमा मेटाउनुहोस्",
+  "accountDeleted": "तपाईंको खाता मेटाइएको छ",
   "noMessagesYet": "अहिलेसम्म कुनै सन्देश छैन"
 }

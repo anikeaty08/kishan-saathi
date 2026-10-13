@@ -734,5 +734,11 @@
   "thinkingStage.web_search": "ᱣᱮᱵ ᱨᱮ ᱯᱟᱱᱛᱮ ᱮᱫᱟᱭ…",
   "thinkingStage.still_working": "ᱱᱤᱛᱚᱜ ᱦᱚᱸ ᱠᱟᱹᱢᱤ ᱪᱟᱞᱟᱜ ᱠᱟᱱᱟ…",
   "thinkingStage.writing": "ᱛᱮᱞᱟ ᱚᱞ ᱮᱫᱟᱭ…",
+  "deleteAccount": "ᱮᱠᱟᱣᱩᱱᱴ ᱢᱮᱴᱟᱣ ᱢᱮ",
+  "deleteAccountSubtitle": "ᱟᱢᱟᱜ ᱮᱠᱟᱣᱩᱱᱴ ᱟᱨ ᱰᱟᱴᱟ ᱥᱟᱱᱟᱢ ᱚᱠᱛᱚ ᱞᱟᱹᱜᱤᱫ ᱚᱪᱚᱜ ᱢᱮ",
+  "deleteAccountTitle": "ᱟᱢᱟᱜ ᱮᱠᱟᱣᱩᱱᱴ ᱢᱮᱴᱟᱣ ᱟᱢ ᱥᱮ?",
+  "deleteAccountBody": "ᱱᱚᱶᱟ ᱛᱮ ᱟᱢᱟᱜ ᱪᱟᱥ ᱠᱷᱮᱛ, ᱯᱞᱚᱴ, ᱯᱷᱚᱥᱚᱞ, ᱪᱮᱴ, ᱥᱟᱠᱟᱢ ᱧᱮᱞ, ᱪᱤᱛᱟᱹᱨ, ᱫᱚᱦᱚ ᱟᱠᱟᱱ ᱩᱭᱦᱟᱹᱨ ᱟᱨ ᱥᱟᱭᱤᱱ-ᱤᱱ ᱥᱟᱱᱟᱢ ᱚᱠᱛᱚ ᱞᱟᱹᱜᱤᱫ ᱢᱮᱴᱟᱣᱜᱼᱟ᱾ ᱱᱚᱶᱟ ᱫᱚ ᱨᱩᱣᱟᱹᱲ ᱵᱟᱭ ᱦᱩᱭ ᱫᱟᱲᱮᱭᱟᱜᱼᱟ᱾",
+  "deleteAccountConfirm": "ᱥᱟᱱᱟᱢ ᱚᱠᱛᱚ ᱞᱟᱹᱜᱤᱫ ᱢᱮᱴᱟᱣ ᱢᱮ",
+  "accountDeleted": "ᱟᱢᱟᱜ ᱮᱠᱟᱣᱩᱱᱴ ᱢᱮᱴᱟᱣ ᱮᱱᱟ",
   "noMessagesYet": "ᱱᱤᱛ ᱦᱟᱹᱵᱤᱡ ᱡᱟᱦᱟᱱ ᱠᱷᱚᱵᱚᱨ ᱵᱟᱹᱱᱩᱜᱼᱟ"
 }

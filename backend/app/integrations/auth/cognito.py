@@ -168,6 +168,25 @@ class CognitoAuthProvider:
         if response.status_code != 200:
             raise ApplicationError(code="AUTH_PROVIDER_UNAVAILABLE", status_code=503)
 
+    async def delete_user(self, access_token: str) -> None:
+        """Delete the signed-in farmer's own Cognito login (self-service DeleteUser)."""
+
+        try:
+            response = await self._http.post(
+                self._identity_url,
+                headers={
+                    "Content-Type": "application/x-amz-json-1.1",
+                    "X-Amz-Target": "AWSCognitoIdentityProviderService.DeleteUser",
+                },
+                json={"AccessToken": access_token},
+            )
+        except httpx.HTTPError as exc:
+            raise ApplicationError(code="AUTH_PROVIDER_UNAVAILABLE", status_code=503) from exc
+        if response.status_code in {400, 401}:
+            raise ApplicationError(code="AUTH_TOKEN_INVALID", status_code=401)
+        if response.status_code != 200:
+            raise ApplicationError(code="AUTH_PROVIDER_UNAVAILABLE", status_code=503)
+
     async def close(self) -> None:
         """Close an internally owned HTTP connection pool."""
 

@@ -733,5 +733,11 @@
   "thinkingStage.web_search": "जालपुटे अन्विष्यति…",
   "thinkingStage.still_working": "अद्यापि कार्यं प्रचलति…",
   "thinkingStage.writing": "उत्तरं लिखति…",
+  "deleteAccount": "खातं निष्कासयतु",
+  "deleteAccountSubtitle": "भवतः खातं दत्तांशं च स्थायिरूपेण निष्कासयतु",
+  "deleteAccountTitle": "किं भवतः खातं निष्कासनीयम्?",
+  "deleteAccountBody": "अनेन भवतः क्षेत्राणि, खण्डाः, सस्यानि, संवादाः, पर्णपरीक्षाः, चित्राणि, रक्षिताः स्मृतयः, प्रवेशः च स्थायिरूपेण निष्कास्यन्ते। एतत् पुनः न प्राप्यते।",
+  "deleteAccountConfirm": "स्थायिरूपेण निष्कासयतु",
+  "accountDeleted": "भवतः खातं निष्कासितम्",
   "noMessagesYet": "अद्यावधि सन्देशः नास्ति"
 }

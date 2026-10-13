@@ -665,5 +665,11 @@
   "thinkingStage.web_search": "Searching the web…",
   "thinkingStage.still_working": "Still working…",
   "thinkingStage.writing": "Writing the answer…",
+  "deleteAccount": "Delete account",
+  "deleteAccountSubtitle": "Permanently remove your account and data",
+  "deleteAccountTitle": "Delete your account?",
+  "deleteAccountBody": "This permanently deletes your farms, plots, crops, chats, leaf checks, photos and saved memories, and your sign-in. It cannot be undone.",
+  "deleteAccountConfirm": "Delete permanently",
+  "accountDeleted": "Your account has been deleted",
   "noMessagesYet": "No messages yet"
 }

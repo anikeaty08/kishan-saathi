@@ -536,6 +536,20 @@ class AppController extends ChangeNotifier {
     if (cleanupError != null) throw cleanupError;
   }
 
+  /// Permanently deletes the farmer's account on the server (records, photos,
+  /// memories and login), then clears everything stored on this device.
+  Future<void> deleteAccount() async {
+    if (!canUseLiveServices) {
+      throw const ApiException(
+        code: 'AUTHENTICATION_REQUIRED',
+        message: 'Sign in to delete your account',
+        statusCode: 401,
+      );
+    }
+    await apiClient.delete(ApiEndpoints.me);
+    await signOut();
+  }
+
   Future<void> _expireSession() async {
     await tokenStore.clear();
     _initializingSession = false;

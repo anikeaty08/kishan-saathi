@@ -15,6 +15,8 @@ class AuthProvider(Protocol):
 
     async def update_name(self, access_token: str, name: str) -> None: ...
 
+    async def delete_user(self, access_token: str) -> None: ...
+
     async def close(self) -> None: ...
 
 
@@ -31,6 +33,10 @@ class UnavailableAuthProvider:
 
     async def update_name(self, access_token: str, name: str) -> None:
         del access_token, name
+        raise ApplicationError(code="AUTH_PROVIDER_NOT_CONFIGURED", status_code=503)
+
+    async def delete_user(self, access_token: str) -> None:
+        del access_token
         raise ApplicationError(code="AUTH_PROVIDER_NOT_CONFIGURED", status_code=503)
 
     async def close(self) -> None:

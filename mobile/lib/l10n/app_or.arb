@@ -733,5 +733,11 @@
   "thinkingStage.web_search": "ୱେବରେ ଖୋଜୁଛି…",
   "thinkingStage.still_working": "ଏବେ ବି କାମ ଚାଲିଛି…",
   "thinkingStage.writing": "ଉତ୍ତର ଲେଖୁଛି…",
+  "deleteAccount": "ଆକାଉଣ୍ଟ ବିଲୋପ କରନ୍ତୁ",
+  "deleteAccountSubtitle": "ଆପଣଙ୍କ ଆକାଉଣ୍ଟ ଓ ତଥ୍ୟ ସ୍ଥାୟୀ ଭାବେ ହଟାନ୍ତୁ",
+  "deleteAccountTitle": "ଆପଣଙ୍କ ଆକାଉଣ୍ଟ ବିଲୋପ କରିବେ କି?",
+  "deleteAccountBody": "ଏହା ଆପଣଙ୍କ ଚାଷଜମି, ପ୍ଲଟ, ଫସଲ, ଚାଟ, ପତ୍ର ଯାଞ୍ଚ, ଫଟୋ, ସଞ୍ଚିତ ସ୍ମୃତି ଓ ସାଇନ-ଇନ ସ୍ଥାୟୀ ଭାବେ ବିଲୋପ କରିବ। ଏହାକୁ ଫେରାଇ ହେବ ନାହିଁ।",
+  "deleteAccountConfirm": "ସ୍ଥାୟୀ ଭାବେ ବିଲୋପ କରନ୍ତୁ",
+  "accountDeleted": "ଆପଣଙ୍କ ଆକାଉଣ୍ଟ ବିଲୋପ ହୋଇଛି",
   "noMessagesYet": "ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ବାର୍ତ୍ତା ନାହିଁ"
 }

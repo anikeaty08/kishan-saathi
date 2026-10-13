@@ -733,5 +733,11 @@
   "thinkingStage.web_search": "वेब पर खोज रहा है…",
   "thinkingStage.still_working": "अभी काम चल रहा है…",
   "thinkingStage.writing": "जवाब लिख रहा है…",
+  "deleteAccount": "खाता हटाएँ",
+  "deleteAccountSubtitle": "अपना खाता और डेटा हमेशा के लिए हटाएँ",
+  "deleteAccountTitle": "क्या अपना खाता हटाना है?",
+  "deleteAccountBody": "इससे आपके खेत, प्लॉट, फसलें, चैट, पत्ती जाँच, फ़ोटो, सहेजी गई यादें और साइन-इन हमेशा के लिए हट जाएँगे। इसे वापस नहीं किया जा सकता।",
+  "deleteAccountConfirm": "हमेशा के लिए हटाएँ",
+  "accountDeleted": "आपका खाता हटा दिया गया है",
   "noMessagesYet": "अभी कोई संदेश नहीं"
 }

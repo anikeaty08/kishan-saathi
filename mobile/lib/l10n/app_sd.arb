@@ -733,5 +733,11 @@
   "thinkingStage.web_search": "ويب تي ڳولي رهيو آهي…",
   "thinkingStage.still_working": "اڃا ڪم جاري آهي…",
   "thinkingStage.writing": "جواب لکي رهيو آهي…",
+  "deleteAccount": "اڪائونٽ ختم ڪريو",
+  "deleteAccountSubtitle": "پنهنجو اڪائونٽ ۽ ڊيٽا هميشه لاءِ هٽايو",
+  "deleteAccountTitle": "ڇا پنهنجو اڪائونٽ ختم ڪرڻو آهي؟",
+  "deleteAccountBody": "هن سان توهان جا فارم، پلاٽ، فصل، چيٽ، پنن جي جانچ، فوٽو، محفوظ ياداشتون ۽ سائن ان هميشه لاءِ ختم ٿي ويندا. اهو واپس نٿو ٿي سگهي.",
+  "deleteAccountConfirm": "هميشه لاءِ ختم ڪريو",
+  "accountDeleted": "توهان جو اڪائونٽ ختم ڪيو ويو آهي",
   "noMessagesYet": "اڃا تائين ڪو پيغام ناهي"
 }

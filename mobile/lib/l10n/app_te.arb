@@ -733,5 +733,11 @@
   "thinkingStage.web_search": "వెబ్‌లో వెతుకుతోంది…",
   "thinkingStage.still_working": "ఇంకా పని జరుగుతోంది…",
   "thinkingStage.writing": "సమాధానం రాస్తోంది…",
+  "deleteAccount": "ఖాతాను తొలగించండి",
+  "deleteAccountSubtitle": "మీ ఖాతా మరియు డేటాను శాశ్వతంగా తొలగించండి",
+  "deleteAccountTitle": "మీ ఖాతాను తొలగించాలా?",
+  "deleteAccountBody": "ఇది మీ పొలాలు, ప్లాట్లు, పంటలు, చాట్‌లు, ఆకు తనిఖీలు, ఫోటోలు, సేవ్ చేసిన జ్ఞాపకాలు మరియు సైన్-ఇన్‌ను శాశ్వతంగా తొలగిస్తుంది. దీన్ని రద్దు చేయలేరు.",
+  "deleteAccountConfirm": "శాశ్వతంగా తొలగించండి",
+  "accountDeleted": "మీ ఖాతా తొలగించబడింది",
   "noMessagesYet": "ఇంకా సందేశాలు లేవు"
 }

@@ -733,5 +733,11 @@
   "thinkingStage.web_search": "वेब पर खोजा करदा ऐ…",
   "thinkingStage.still_working": "हल्लै कम्म चला करदा ऐ…",
   "thinkingStage.writing": "जवाब लिखा करदा ऐ…",
+  "deleteAccount": "खाता हटाओ",
+  "deleteAccountSubtitle": "अपना खाता ते डेटा हमेशा लेई हटाओ",
+  "deleteAccountTitle": "क्या अपना खाता हटाना ऐ?",
+  "deleteAccountBody": "इस कन्नै तुंदे खेतर, प्लाट, फसलां, चैट, पत्तर जांच, फोटो, सांभियां यादां ते साइन-इन हमेशा लेई हटी जाङन। एह् वापस नेईं होई सकदा।",
+  "deleteAccountConfirm": "हमेशा लेई हटाओ",
+  "accountDeleted": "तुंदा खाता हटाई दित्ता गेदा ऐ",
   "noMessagesYet": "हल्लै कोई संदेश नेईं"
 }

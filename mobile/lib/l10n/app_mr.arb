@@ -733,5 +733,11 @@
   "thinkingStage.web_search": "वेबवर शोधत आहे…",
   "thinkingStage.still_working": "अजून काम सुरू आहे…",
   "thinkingStage.writing": "उत्तर लिहित आहे…",
+  "deleteAccount": "खाते हटवा",
+  "deleteAccountSubtitle": "तुमचे खाते आणि डेटा कायमचा हटवा",
+  "deleteAccountTitle": "तुमचे खाते हटवायचे का?",
+  "deleteAccountBody": "यामुळे तुमची शेते, प्लॉट, पिके, चॅट, पानांच्या तपासण्या, फोटो, जतन केलेल्या आठवणी आणि साइन-इन कायमचे हटवले जातील. हे परत आणता येणार नाही.",
+  "deleteAccountConfirm": "कायमचे हटवा",
+  "accountDeleted": "तुमचे खाते हटवले आहे",
   "noMessagesYet": "अद्याप कोणतेही संदेश नाहीत"
 }

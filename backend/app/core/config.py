@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     database_name: str = "krishisathi"
     database_user: str = ""
     database_password: SecretStr = SecretStr("")
+    # RDS-managed secret (JSON with "password") read for each new connection so the
+    # app survives automatic rotation; DATABASE_PASSWORD then only seeds start-up.
+    database_password_secret_id: str = ""
     database_connect_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
     database_pool_size: int = Field(default=10, ge=1, le=100)
     database_max_overflow: int = Field(default=10, ge=0, le=100)

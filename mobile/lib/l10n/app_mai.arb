@@ -732,5 +732,11 @@
   "thinkingStage.farm_records": "अहाँक खेतक रिकॉर्ड देखि रहल अछि…",
   "thinkingStage.web_search": "वेब पर खोजि रहल अछि…",
   "thinkingStage.still_working": "एखनो काज चलि रहल अछि…",
-  "thinkingStage.writing": "उत्तर लिखि रहल अछि…"
+  "thinkingStage.writing": "उत्तर लिखि रहल अछि…",
+  "deleteAccount": "खाता हटाउ",
+  "deleteAccountSubtitle": "अपन खाता आ डेटा सदाक लेल हटाउ",
+  "deleteAccountTitle": "की अपन खाता हटेबाक अछि?",
+  "deleteAccountBody": "एहिसँ अहाँक खेत, प्लॉट, फसिल, चैट, पातक जाँच, फोटो, सहेजल याद आ साइन-इन सदाक लेल हटि जाएत। एकरा वापस नहि कएल जा सकैत अछि।",
+  "deleteAccountConfirm": "सदाक लेल हटाउ",
+  "accountDeleted": "अहाँक खाता हटा देल गेल अछि"
 }

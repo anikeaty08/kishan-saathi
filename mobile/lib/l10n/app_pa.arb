@@ -732,5 +732,11 @@
   "thinkingStage.farm_records": "ਤੁਹਾਡੇ ਖੇਤ ਦਾ ਰਿਕਾਰਡ ਵੇਖ ਰਿਹਾ ਹੈ…",
   "thinkingStage.web_search": "ਵੈੱਬ 'ਤੇ ਖੋਜ ਰਿਹਾ ਹੈ…",
   "thinkingStage.still_working": "ਹਾਲੇ ਕੰਮ ਚੱਲ ਰਿਹਾ ਹੈ…",
-  "thinkingStage.writing": "ਜਵਾਬ ਲਿਖ ਰਿਹਾ ਹੈ…"
+  "thinkingStage.writing": "ਜਵਾਬ ਲਿਖ ਰਿਹਾ ਹੈ…",
+  "deleteAccount": "ਖਾਤਾ ਮਿਟਾਓ",
+  "deleteAccountSubtitle": "ਆਪਣਾ ਖਾਤਾ ਅਤੇ ਡਾਟਾ ਪੱਕੇ ਤੌਰ 'ਤੇ ਹਟਾਓ",
+  "deleteAccountTitle": "ਕੀ ਆਪਣਾ ਖਾਤਾ ਮਿਟਾਉਣਾ ਹੈ?",
+  "deleteAccountBody": "ਇਸ ਨਾਲ ਤੁਹਾਡੇ ਖੇਤ, ਪਲਾਟ, ਫ਼ਸਲਾਂ, ਚੈਟ, ਪੱਤਿਆਂ ਦੀ ਜਾਂਚ, ਫ਼ੋਟੋਆਂ, ਸੰਭਾਲੀਆਂ ਯਾਦਾਂ ਅਤੇ ਸਾਈਨ-ਇਨ ਪੱਕੇ ਤੌਰ 'ਤੇ ਮਿਟ ਜਾਣਗੇ। ਇਹ ਵਾਪਸ ਨਹੀਂ ਹੋ ਸਕਦਾ।",
+  "deleteAccountConfirm": "ਪੱਕੇ ਤੌਰ 'ਤੇ ਮਿਟਾਓ",
+  "accountDeleted": "ਤੁਹਾਡਾ ਖਾਤਾ ਮਿਟਾ ਦਿੱਤਾ ਗਿਆ ਹੈ"
 }

@@ -732,5 +732,11 @@
   "thinkingStage.farm_records": "আপনার খামারের রেকর্ড দেখছে…",
   "thinkingStage.web_search": "ওয়েবে খুঁজছে…",
   "thinkingStage.still_working": "এখনও কাজ চলছে…",
-  "thinkingStage.writing": "উত্তর লিখছে…"
+  "thinkingStage.writing": "উত্তর লিখছে…",
+  "deleteAccount": "অ্যাকাউন্ট মুছুন",
+  "deleteAccountSubtitle": "আপনার অ্যাকাউন্ট ও তথ্য স্থায়ীভাবে মুছুন",
+  "deleteAccountTitle": "আপনার অ্যাকাউন্ট মুছবেন?",
+  "deleteAccountBody": "এতে আপনার খামার, প্লট, ফসল, চ্যাট, পাতার পরীক্ষা, ছবি, সংরক্ষিত স্মৃতি ও সাইন-ইন স্থায়ীভাবে মুছে যাবে। এটি ফেরানো যাবে না।",
+  "deleteAccountConfirm": "স্থায়ীভাবে মুছুন",
+  "accountDeleted": "আপনার অ্যাকাউন্ট মুছে ফেলা হয়েছে"
 }

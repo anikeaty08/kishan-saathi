@@ -91,7 +91,7 @@ async def test_every_protected_operation_fails_closed_without_bearer_token() -> 
             assert response.status_code == 401, (method, path, response.text)
             assert response.json()["error"]["code"] == "AUTH_TOKEN_REQUIRED", (method, path)
 
-    assert len(protected) == 77
+    assert len(protected) == 78  # includes DELETE /api/v1/me (account deletion)
 
 
 @pytest.mark.asyncio
@@ -100,8 +100,7 @@ async def test_every_public_operation_is_reachable_without_bearer_authentication
     public = [
         operation
         for operation in _operations(application)
-        if operation[1].startswith("/health/")
-        or operation[1].startswith("/api/v1/shared/")
+        if operation[1].startswith("/health/") or operation[1].startswith("/api/v1/shared/")
     ]
     headers = {"X-Report-Token": "x" * 32}
 
@@ -140,9 +139,7 @@ async def test_every_public_operation_is_reachable_without_bearer_authentication
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         missing_signature = await client.post("/webhooks/elevenlabs/post-call", json={})
         assert missing_signature.status_code == 401, missing_signature.text
-        assert (
-            missing_signature.json()["error"]["code"] == "VOICE_CALL_WEBHOOK_SIGNATURE_INVALID"
-        )
+        assert missing_signature.json()["error"]["code"] == "VOICE_CALL_WEBHOOK_SIGNATURE_INVALID"
 
         missing_secret = await client.post(
             "/webhooks/elevenlabs/custom-llm", json={"messages": [], "model": "x"}
@@ -153,4 +150,4 @@ async def test_every_public_operation_is_reachable_without_bearer_authentication
             "VOICE_CALL_PROVIDER_NOT_CONFIGURED",
         }
 
-    assert len(_operations(application)) == 90
+    assert len(_operations(application)) == 91

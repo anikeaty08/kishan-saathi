@@ -732,5 +732,11 @@
   "thinkingStage.farm_records": "تُہنٛد کھیتُک ریکارڈ وُچھان…",
   "thinkingStage.web_search": "ویب پیٹھ ژھانڈان…",
   "thinkingStage.still_working": "وُنی چھُ کٲم پکان…",
-  "thinkingStage.writing": "جواب لیکھان…"
+  "thinkingStage.writing": "جواب لیکھان…",
+  "deleteAccount": "اکاؤنٹ ہٹٲوِو",
+  "deleteAccountSubtitle": "پنُن اکاؤنٹ تہٕ ڈیٹا ہمیشہ خٲطرٕ ہٹٲوِو",
+  "deleteAccountTitle": "کیاہ پنُن اکاؤنٹ ہٹاوُن چھُ؟",
+  "deleteAccountBody": "امہِ سٕتؠ گژھن تُہٕنٛدۍ کھیت، پلاٹ، فصل، چیٹ، پَتٕر جانچ، فوٹو، محفوظ یاد تہٕ سائن اِن ہمیشہ خٲطرٕ ہٹاونہٕ۔ یہ ہیٚکہِ نہٕ واپس سپدِتھ۔",
+  "deleteAccountConfirm": "ہمیشہ خٲطرٕ ہٹٲوِو",
+  "accountDeleted": "تُہُنٛد اکاؤنٹ آو ہٹاونہٕ"
 }

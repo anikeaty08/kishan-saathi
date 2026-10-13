@@ -43,6 +43,9 @@ class FakeAuthProvider(AuthProvider):
             raise ApplicationError(code="AUTH_PROVIDER_UNAVAILABLE", status_code=503)
         self.name_updates.append(name)
 
+    async def delete_user(self, access_token: str) -> None:
+        del access_token
+
     async def close(self) -> None:
         return None
 

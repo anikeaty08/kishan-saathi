@@ -732,5 +732,11 @@
   "thinkingStage.farm_records": "آپ کے کھیت کا ریکارڈ دیکھ رہا ہے…",
   "thinkingStage.web_search": "ویب پر تلاش کر رہا ہے…",
   "thinkingStage.still_working": "ابھی کام جاری ہے…",
-  "thinkingStage.writing": "جواب لکھ رہا ہے…"
+  "thinkingStage.writing": "جواب لکھ رہا ہے…",
+  "deleteAccount": "اکاؤنٹ حذف کریں",
+  "deleteAccountSubtitle": "اپنا اکاؤنٹ اور ڈیٹا مستقل طور پر ہٹائیں",
+  "deleteAccountTitle": "کیا اپنا اکاؤنٹ حذف کرنا ہے؟",
+  "deleteAccountBody": "اس سے آپ کے کھیت، پلاٹ، فصلیں، چیٹ، پتوں کی جانچ، تصاویر، محفوظ یادیں اور سائن اِن مستقل طور پر حذف ہو جائیں گے۔ اسے واپس نہیں کیا جا سکتا۔",
+  "deleteAccountConfirm": "مستقل طور پر حذف کریں",
+  "accountDeleted": "آپ کا اکاؤنٹ حذف کر دیا گیا ہے"
 }

@@ -732,5 +732,11 @@
   "thinkingStage.farm_records": "नोंथांनि आबादनि रेकर्ड नायो दं…",
   "thinkingStage.web_search": "वेबआव नागिरो दं…",
   "thinkingStage.still_working": "दासिम खामानि मावो दं…",
-  "thinkingStage.writing": "फिननाय लिरो दं…"
+  "thinkingStage.writing": "फिननाय लिरो दं…",
+  "deleteAccount": "एकाउन्ट बोखार",
+  "deleteAccountSubtitle": "नोंथांनि एकाउन्ट आरो डाटाखौ जानाय गैयै बोखार",
+  "deleteAccountTitle": "नोंथांनि एकाउन्टखौ बोखारनो नामा?",
+  "deleteAccountBody": "बेनि जायगायाव नोंथांनि आबाद, प्लट, फसल, चेट, बिलाइ आनजाद, फट, थिना दोनखानाय गोसोखांनाय आरो साइन-इन जानाय गैयै बोखारजागोन। बेखौ फिन खालामनो हाया।",
+  "deleteAccountConfirm": "जानाय गैयै बोखार",
+  "accountDeleted": "नोंथांनि एकाउन्टखौ बोखारनाय जादों"
 }

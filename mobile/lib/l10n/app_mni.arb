@@ -732,5 +732,11 @@
   "thinkingStage.farm_records": "ꯅꯍꯥꯛꯀꯤ ꯂꯧꯕꯨꯛꯀꯤ ꯔꯦꯀꯣꯔꯗ ꯌꯦꯡꯂꯤ…",
   "thinkingStage.web_search": "ꯋꯦꯕꯇ ꯊꯤꯔꯤ…",
   "thinkingStage.still_working": "ꯍꯧꯖꯤꯛꯁꯨ ꯊꯕꯛ ꯇꯧꯔꯤ…",
-  "thinkingStage.writing": "ꯄꯥꯎꯈꯨꯝ ꯏꯔꯤ…"
+  "thinkingStage.writing": "ꯄꯥꯎꯈꯨꯝ ꯏꯔꯤ…",
+  "deleteAccount": "ꯑꯦꯀꯥꯎꯟꯇ ꯂꯧꯊꯣꯛꯄ",
+  "deleteAccountSubtitle": "ꯅꯍꯥꯛꯀꯤ ꯑꯦꯀꯥꯎꯟꯇ ꯑꯃꯁꯨꯡ ꯗꯦꯇꯥ ꯃꯇꯝ ꯄꯨꯝꯕꯗ ꯂꯧꯊꯣꯛꯎ",
+  "deleteAccountTitle": "ꯅꯍꯥꯛꯀꯤ ꯑꯦꯀꯥꯎꯟꯇ ꯂꯧꯊꯣꯛꯀꯗ꯭ꯔꯥ?",
+  "deleteAccountBody": "ꯃꯁꯤꯅ ꯅꯍꯥꯛꯀꯤ ꯂꯧꯕꯨꯛ, ꯄ꯭ꯂꯣꯠ, ꯃꯍꯩ ꯃꯔꯩ, ꯆꯦꯠ, ꯃꯅꯥ ꯌꯦꯡꯁꯤꯟꯕ, ꯐꯣꯇꯣ, ꯊꯝꯂꯕ ꯅꯤꯡꯁꯤꯡꯕ ꯑꯃꯁꯨꯡ ꯁꯥꯏꯟ-ꯏꯟ ꯃꯇꯝ ꯄꯨꯝꯕꯗ ꯂꯧꯊꯣꯛꯀꯅꯤ꯫ ꯃꯁꯤ ꯍꯟꯊꯍꯟꯕ ꯉꯝꯂꯣꯏ꯫",
+  "deleteAccountConfirm": "ꯃꯇꯝ ꯄꯨꯝꯕꯗ ꯂꯧꯊꯣꯛꯎ",
+  "accountDeleted": "ꯅꯍꯥꯛꯀꯤ ꯑꯦꯀꯥꯎꯟꯇ ꯂꯧꯊꯣꯛꯂꯦ"
 }

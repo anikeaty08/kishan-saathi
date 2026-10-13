@@ -732,5 +732,11 @@
   "thinkingStage.farm_records": "તમારા ખેતરનો રેકોર્ડ જોઈ રહ્યું છે…",
   "thinkingStage.web_search": "વેબ પર શોધી રહ્યું છે…",
   "thinkingStage.still_working": "હજુ કામ ચાલુ છે…",
-  "thinkingStage.writing": "જવાબ લખી રહ્યું છે…"
+  "thinkingStage.writing": "જવાબ લખી રહ્યું છે…",
+  "deleteAccount": "ખાતું કાઢી નાખો",
+  "deleteAccountSubtitle": "તમારું ખાતું અને ડેટા કાયમ માટે દૂર કરો",
+  "deleteAccountTitle": "તમારું ખાતું કાઢી નાખવું છે?",
+  "deleteAccountBody": "આથી તમારાં ખેતરો, પ્લોટ, પાક, ચેટ, પાંદડાંની તપાસ, ફોટા, સાચવેલી યાદો અને સાઇન-ઇન કાયમ માટે કાઢી નાખવામાં આવશે. તેને પાછું લાવી શકાશે નહીં.",
+  "deleteAccountConfirm": "કાયમ માટે કાઢી નાખો",
+  "accountDeleted": "તમારું ખાતું કાઢી નાખવામાં આવ્યું છે"
 }

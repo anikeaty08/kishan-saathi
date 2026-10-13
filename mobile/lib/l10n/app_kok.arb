@@ -732,5 +732,11 @@
   "thinkingStage.farm_records": "तुमच्या शेताचें रेकॉर्ड पळयता…",
   "thinkingStage.web_search": "वेबार सोदता…",
   "thinkingStage.still_working": "अजून काम चालू आसा…",
-  "thinkingStage.writing": "जाप बरयता…"
+  "thinkingStage.writing": "जाप बरयता…",
+  "deleteAccount": "खातें काडून उडयात",
+  "deleteAccountSubtitle": "तुमचें खातें आनी डेटा कायमचो काडून उडयात",
+  "deleteAccountTitle": "तुमचें खातें काडून उडोवपाचें?",
+  "deleteAccountBody": "हाका लागून तुमचीं शेतां, प्लॉट, पिकां, चॅट, पानांची तपासणी, फोटो, सांबाळिल्ल्यो याद आनी साइन-इन कायमचीं काडून उडयतलीं. हें परत हाडूंक जायना.",
+  "deleteAccountConfirm": "कायमचें काडून उडयात",
+  "accountDeleted": "तुमचें खातें काडून उडयलां"
 }

@@ -25,6 +25,30 @@ class ChatRepository:
         name = result.scalar_one_or_none()
         return name.strip() if name and name.strip() else None
 
+    async def latest_messages(
+        self, farmer_id: UUID, chat_ids: list[UUID]
+    ) -> dict[UUID, ChatMessage]:
+        """Latest message of each chat, fetched in one query."""
+
+        if not chat_ids:
+            return {}
+        newest = (
+            select(ChatMessage.chat_id, func.max(ChatMessage.sequence).label("sequence"))
+            .where(ChatMessage.farmer_id == farmer_id, ChatMessage.chat_id.in_(chat_ids))
+            .group_by(ChatMessage.chat_id)
+            .subquery()
+        )
+        rows = await self.session.scalars(
+            select(ChatMessage).join(
+                newest,
+                and_(
+                    ChatMessage.chat_id == newest.c.chat_id,
+                    ChatMessage.sequence == newest.c.sequence,
+                ),
+            )
+        )
+        return {message.chat_id: message for message in rows}
+
     async def get_chat(
         self, farmer_id: UUID, chat_id: UUID, *, for_update: bool = False
     ) -> ChatSession | None:

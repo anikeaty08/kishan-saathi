@@ -206,6 +206,11 @@ class ChatRepository {
       effectivePlotId: row['effective_plot_id'] as String?,
       archived: row['archived_at'] != null,
       messages: const [],
+      lastMessagePreview: row['last_message_preview'] as String?,
+      lastMessageAt: switch (row['last_message_at']) {
+        final String value => DateTime.tryParse(value)?.toLocal(),
+        _ => null,
+      },
     );
   }
 

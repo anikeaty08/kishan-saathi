@@ -670,5 +670,6 @@
   "deleteAccountTitle": "Delete your account?",
   "deleteAccountBody": "This permanently deletes your farms, plots, crops, chats, leaf checks, photos and saved memories, and your sign-in. It cannot be undone.",
   "deleteAccountConfirm": "Delete permanently",
-  "accountDeleted": "Your account has been deleted"
+  "accountDeleted": "Your account has been deleted",
+  "noMessagesYet": "No messages yet"
 }

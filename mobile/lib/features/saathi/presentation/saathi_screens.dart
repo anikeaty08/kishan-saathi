@@ -387,9 +387,10 @@ class _ChatRow extends StatelessWidget {
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
                             ),
-                            if (latest != null)
+                            if ((latest?.sentAt ?? chat.lastMessageAt)
+                                case final DateTime lastAt)
                               Text(
-                                context.strings.formatShortDate(latest.sentAt),
+                                context.strings.formatShortDate(lastAt),
                                 style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(color: AppColors.mutedInk),
                               ),
@@ -397,7 +398,9 @@ class _ChatRow extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          latest?.text ?? 'No messages yet',
+                          latest?.text ??
+                              chat.lastMessagePreview ??
+                              context.tr('noMessagesYet'),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall

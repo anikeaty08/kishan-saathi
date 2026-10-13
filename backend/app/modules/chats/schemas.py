@@ -85,6 +85,10 @@ class ChatResponse(BaseModel):
     archived_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    # Latest message, so conversation lists can show a preview without loading history.
+    last_message_preview: str | None = None
+    last_message_role: str | None = None
+    last_message_at: datetime | None = None
 
 
 class ChatDetailResponse(ChatResponse):

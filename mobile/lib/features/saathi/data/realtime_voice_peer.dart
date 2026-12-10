@@ -3,6 +3,11 @@ import 'dart:convert';
 
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
+typedef RealtimeVoicePeerFactory = RealtimeVoicePeer Function({
+  required void Function(Map<String, dynamic>) onEvent,
+  required void Function() onDisconnect,
+});
+
 /// One WebRTC peer. The app only receives provider events on the data channel.
 class RealtimeVoicePeer {
   RealtimeVoicePeer({required this.onEvent, required this.onDisconnect});

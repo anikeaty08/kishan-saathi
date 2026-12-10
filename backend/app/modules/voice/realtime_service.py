@@ -164,20 +164,20 @@ class RealtimeVoiceService:
 
         provider_id: str | None = None
         task: asyncio.Task[None] | None = None
+        ready: asyncio.Future[None] = asyncio.get_running_loop().create_future()
         try:
             async with self._limiter.request(farmer_id, "transcription"):
                 provider_id, sdp = await self._provider.create(offer, language.value)
             if not await self._update(call_id, provider_id=provider_id):
                 raise RuntimeError("Call lease disappeared")
             call = Call(farmer_id, chat_id, call_id, expires_at, language, provider_id)
-            ready: asyncio.Future[None] = asyncio.get_running_loop().create_future()
             task = asyncio.create_task(self._run(call, ready))
             self._tasks[call_id] = task
             await asyncio.wait_for(ready, timeout=6)
             return RealtimeAnswer(call_id=call_id, sdp=sdp, expires_at=expires_at)
         except BaseException as exc:
             if task is not None:
-                if not task.done():
+                if not task.done() and (not ready.done() or ready.cancelled()):
                     task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
             elif provider_id is None or await self._hang_up(provider_id):
@@ -218,7 +218,8 @@ class RealtimeVoiceService:
             return
         task = self._tasks.get(call_id)
         if task is not None and not task.done():
-            task.cancel()
+            if not task.cancelling():
+                task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         elif await self._hang_up(provider_id):
             await self._delete(call_id)
@@ -232,7 +233,8 @@ class RealtimeVoiceService:
         if self._reaper is not None:
             tasks.append(self._reaper)
         for task in tasks:
-            task.cancel()
+            if not task.cancelling():
+                task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         await self._provider.close()
 

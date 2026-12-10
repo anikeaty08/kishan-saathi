@@ -150,4 +150,4 @@ async def test_every_public_operation_is_reachable_without_bearer_authentication
             "VOICE_CALL_PROVIDER_NOT_CONFIGURED",
         }
 
-    assert len(_operations(application)) == 91
+    assert len(_operations(application)) == 95

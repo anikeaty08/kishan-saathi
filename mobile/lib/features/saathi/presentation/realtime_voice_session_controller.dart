@@ -14,6 +14,7 @@ class RealtimeVoiceSessionController extends VoiceSession {
     required this.loadSpeech,
     required this.refreshChat,
     required this.messages,
+    this.createPeer = RealtimeVoicePeer.new,
     VoiceAudioPlayback? playback,
   }) : _playback = playback ?? DeviceVoiceAudioPlayback();
 
@@ -22,6 +23,7 @@ class RealtimeVoiceSessionController extends VoiceSession {
   final AssistantSpeechLoader loadSpeech;
   final Future<void> Function(String) refreshChat;
   final LiveVoiceMessages messages;
+  final RealtimeVoicePeerFactory createPeer;
   final VoiceAudioPlayback _playback;
 
   @override
@@ -59,7 +61,7 @@ class RealtimeVoiceSessionController extends VoiceSession {
     assistantCaption = null;
     muted = false;
     _notify();
-    final peer = RealtimeVoicePeer(
+    final peer = createPeer(
       onEvent: (event) {
         if (_isCurrent(generation)) _handle(event, generation);
       },
@@ -165,8 +167,11 @@ class RealtimeVoiceSessionController extends VoiceSession {
   Future<void> _poll(int generation, String callId) async {
     try {
       while (_isCurrent(generation)) {
+        final awaitingReply =
+            state == LiveVoiceSessionState.transcribing ||
+            state == LiveVoiceSessionState.waiting;
         await Future<void>.delayed(
-          Duration(milliseconds: _itemId == null ? 1800 : 450),
+          Duration(milliseconds: awaitingReply ? 450 : 1800),
         );
         if (!_isCurrent(generation)) return;
         final status = await repository.status(chatId, callId);

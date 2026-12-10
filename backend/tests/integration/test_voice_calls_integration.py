@@ -9,6 +9,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -240,8 +241,8 @@ class FakeRealtime(OpenAIRealtime):
 
 
 @pytest.mark.asyncio
-async def test_realtime_routes_turns_and_releases_the_owned_call() -> None:
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+async def test_realtime_routes_turns_and_releases_the_owned_call(tmp_path: Path) -> None:
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'realtime.sqlite'}")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -331,7 +332,7 @@ async def test_realtime_routes_turns_and_releases_the_owned_call() -> None:
             }
         )
         await events.put({"type": "input_audio_buffer.speech_started", "item_id": "farm_question"})
-        question = {
+        question: RealtimeEvent = {
             "type": "conversation.item.input_audio_transcription.completed",
             "item_id": "farm_question",
             "transcript": "When should I water my tomatoes?",

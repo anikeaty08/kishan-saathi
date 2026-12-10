@@ -3,6 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import quote
+from uuid import UUID
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -79,6 +80,8 @@ class Settings(BaseSettings):
     voice_max_speech_characters: int = Field(default=12000, ge=100, le=20000)
     voice_transcriptions_per_minute: int = Field(default=6, ge=1, le=60)
     voice_speech_requests_per_minute: int = Field(default=12, ge=1, le=120)
+    realtime_voice_api_key: SecretStr = SecretStr("")
+    realtime_voice_pilot_farmers: frozenset[UUID] = frozenset()
     progression_requests_per_minute: int = Field(default=4, ge=1, le=60)
     diagnosis_requests_per_minute: int = Field(default=6, ge=1, le=60)
     chat_requests_per_minute: int = Field(default=8, ge=1, le=120)

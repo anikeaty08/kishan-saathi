@@ -91,7 +91,7 @@ async def test_every_protected_operation_fails_closed_without_bearer_token() -> 
             assert response.status_code == 401, (method, path, response.text)
             assert response.json()["error"]["code"] == "AUTH_TOKEN_REQUIRED", (method, path)
 
-    assert len(protected) == 78  # includes DELETE /api/v1/me (account deletion)
+    assert len(protected) == 82  # Includes the four in-app Realtime voice routes.
 
 
 @pytest.mark.asyncio

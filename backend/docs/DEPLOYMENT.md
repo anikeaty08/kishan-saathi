@@ -258,3 +258,23 @@ the ElevenLabs dashboard, covered in step 2 above:
   explaining how to link a phone number in the app, rather than guessing whose data to
   show; full inbound personalization needs a caller-ID-to-farmer lookup ElevenLabs does
   not yet expose to a Custom-LLM integration.
+
+## In-app Realtime voice pilot
+
+Deploy the backend with migration 0021. Inject a fresh OpenAI project key as
+`REALTIME_VOICE_API_KEY` using the staging service's secret configuration.
+Set `REALTIME_VOICE_PILOT_FARMERS` to a JSON array of enrolled farmer UUIDs.
+An empty list disables the pilot. The backend needs outbound HTTPS and WebSocket
+access to OpenAI, and the phone needs network access to the WebRTC media endpoint.
+
+The pilot streams simple greetings and acknowledgements through Realtime.
+Saathi's checked chat pipeline handles farm answers. Its existing ElevenLabs
+speech configuration reads approved farm answers aloud. The call stores captions
+in the selected chat and releases the microphone on hang-up or backgrounding.
+
+Before enrolling real farmers, install the Android build on a physical phone.
+Compare Hindi and Kannada turns with the existing voice flow on mobile data,
+using speakerphone. Ask about a plot's forecast, interrupt Saathi, ask about
+tomorrow, and reopen the same chat to check the captions. Verify a treatment
+question goes through reviewed chat, and test both a lost connection and the
+ten-minute call limit. Use a non-private leaf photo to verify the scan separately.

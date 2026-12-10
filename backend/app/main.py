@@ -29,6 +29,7 @@ from app.core.logging import configure_logging, request_context_middleware
 from app.core.rate_limits import AuthRateLimiter, PaidOperationRateLimiter
 from app.database.session import Database, DatabasePort
 from app.integrations.audio.calls_provider import CallingProvider
+from app.integrations.audio.openai_realtime import OpenAIRealtime
 from app.integrations.audio.provider import AudioProvider
 from app.integrations.auth.accounts import AccountAuthProvider
 from app.integrations.auth.provider import AuthProvider
@@ -40,10 +41,12 @@ from app.integrations.progression.provider import ProgressionProvider
 from app.integrations.search.provider import WebSearchProvider
 from app.integrations.storage.provider import ObjectStorageProvider
 from app.integrations.weather.provider import CurrentWeatherProvider, ForecastWeatherProvider
+from app.modules.chats.dependencies import build_chat_service
 from app.modules.memories.worker import MemoryCaptureWorker
 from app.modules.reports.worker import ReportRetentionWorker
 from app.modules.storage_cleanup.worker import ObjectCleanupWorker
 from app.modules.usage.sink import DatabaseAIUsageSink
+from app.modules.voice.realtime_service import RealtimeVoiceService
 
 
 def create_app(
@@ -62,6 +65,7 @@ def create_app(
     audio_provider: AudioProvider | None = None,
     calling_provider: CallingProvider | None = None,
     account_auth_provider: AccountAuthProvider | None = None,
+    realtime_provider: OpenAIRealtime | None = None,
 ) -> FastAPI:
     """Build an application with explicit, replaceable process dependencies."""
 
@@ -96,6 +100,24 @@ def create_app(
     )
     resolved_geocoding = geocoding_provider or build_geocoding_provider(resolved_settings)
     resolved_web_search = web_search_provider or build_web_search_provider(resolved_settings)
+    realtime_voice = RealtimeVoiceService(
+        resolved_settings,
+        resolved_database,
+        realtime_provider or OpenAIRealtime(
+            resolved_settings.realtime_voice_api_key.get_secret_value()
+        ),
+        lambda session: build_chat_service(
+            settings=resolved_settings,
+            session=session,
+            database=resolved_database,
+            llm_provider=resolved_llm_provider,
+            memory_provider=resolved_memory_provider,
+            current_weather_provider=resolved_current_weather,
+            forecast_weather_provider=resolved_forecast_weather,
+            web_search_provider=resolved_web_search,
+        ),
+        paid_operation_rate_limiter,
+    )
     cleanup_worker = ObjectCleanupWorker(
         settings=resolved_settings,
         database=resolved_database,
@@ -120,9 +142,11 @@ def create_app(
         await cleanup_worker.start()
         await report_retention_worker.start()
         await memory_capture_worker.start()
+        realtime_voice.start_reaper()
         try:
             yield
         finally:
+            await realtime_voice.close()
             await memory_capture_worker.stop()
             await report_retention_worker.stop()
             await cleanup_worker.stop()
@@ -159,6 +183,7 @@ def create_app(
     application.state.progression_provider = resolved_progression_provider
     application.state.audio_provider = resolved_audio_provider
     application.state.calling_provider = resolved_calling_provider
+    application.state.realtime_voice = realtime_voice
     application.state.paid_operation_rate_limiter = paid_operation_rate_limiter
     application.state.auth_rate_limiter = auth_rate_limiter
     application.state.current_weather_provider = resolved_current_weather

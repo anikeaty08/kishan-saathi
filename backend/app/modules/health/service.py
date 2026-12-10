@@ -45,7 +45,7 @@ class HealthService:
 
         configured = {
             "authentication": self._settings.cognito_configured,
-            "llm": self._settings.bedrock_configured or self._settings.anthropic_configured,
+            "llm": self._settings.llm_configured,
             "memory": bool(self._settings.mem0_api_key),
             "current_weather": self._settings.openweather_configured,
             "leaf_inference": self._leaf_inference_available,

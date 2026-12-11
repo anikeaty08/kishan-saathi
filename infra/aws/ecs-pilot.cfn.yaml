@@ -14,7 +14,7 @@ Parameters:
     Type: String
   GitHubSubject:
     Type: String
-    Default: repo:anikeaty08/kishan-saathi:ref:refs/heads/codex/aws-pilot-1052-build
+    Default: repo:anikeaty08@217348830/kishan-saathi@1331622106:ref:refs/heads/codex/aws-pilot-1052-build
 
 Resources:
   Repository:

@@ -47,6 +47,20 @@ class _Playback implements VoiceAudioPlayback {
 }
 
 void main() {
+  test('realtime requests use the deployed API prefix', () async {
+    final paths = <String>[];
+    final api = ApiClient(
+      baseUri: Uri.parse('https://example.test'),
+      tokenStore: _TokenStore(),
+      client: MockClient((request) async {
+        paths.add(request.url.path);
+        return http.Response('{"enabled":true}', 200);
+      }),
+    );
+    expect(await RealtimeVoiceRepository(api).isEnabled(), isTrue);
+    expect(paths, ['/api/v1/voice/realtime']);
+  });
+
   testWidgets('speech interrupts a native reply and removes stale captions', (
     tester,
   ) async {

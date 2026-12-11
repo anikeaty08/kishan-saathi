@@ -22,7 +22,7 @@ class RealtimeVoiceRepository {
   final ApiClient api;
 
   Future<bool> isEnabled() async {
-    final payload = await api.get('/voice/realtime');
+    final payload = await api.get('/api/v1/voice/realtime');
     if (payload case {'enabled': true}) return true;
     return false;
   }
@@ -54,5 +54,5 @@ class RealtimeVoiceRepository {
   Future<void> end(String chatId, String callId) =>
       api.delete('${_path(chatId)}/$callId');
 
-  String _path(String chatId) => '/voice/chats/$chatId/realtime';
+  String _path(String chatId) => '/api/v1/voice/chats/$chatId/realtime';
 }

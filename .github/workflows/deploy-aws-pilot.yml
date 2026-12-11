@@ -32,7 +32,9 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::902284151052:role/kishan-saathi-pilot-github
           aws-region: ${{ env.AWS_REGION }}
-          allowed-account-ids: ${{ env.PILOT_ACCOUNT }}
+
+      - name: Verify the AWS account
+        run: test "$(aws sts get-caller-identity --query Account --output text)" = "$PILOT_ACCOUNT"
 
       - uses: aws-actions/amazon-ecr-login@v2
         id: ecr

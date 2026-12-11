@@ -66,6 +66,7 @@ jobs:
                     .registeredAt,.registeredBy,.deregisteredAt)
                 | (.containerDefinitions[] | select(.name=="saathi-api") | .image) = $image
                 | (.containerDefinitions[] | select(.name=="saathi-api") | .environment) |= ((. // [] | map(select(.name != "REALTIME_VOICE_ALL_FARMERS"))) + [{"name":"REALTIME_VOICE_ALL_FARMERS","value":"true"}])
+                | (.containerDefinitions[] | select(.name=="saathi-api") | .environment) |= ((. // [] | map(select(.name != "VOICE_MAX_SPEECH_CHARACTERS"))) + [{"name":"VOICE_MAX_SPEECH_CHARACTERS","value":"12000"}])
               ' > pilot-task.json
           ARN=$(aws ecs register-task-definition --cli-input-json file://pilot-task.json \
             --query taskDefinition.taskDefinitionArn --output text)

@@ -5,10 +5,6 @@ on:
     branches: [codex/aws-pilot-1052-build]
   workflow_dispatch: {}
 
-concurrency:
-  group: saathi-aws-pilot-1052
-  cancel-in-progress: false
-
 permissions:
   contents: read
   id-token: write
@@ -23,6 +19,9 @@ jobs:
   backend:
     if: github.repository == 'anikeaty08/kishan-saathi' && github.ref == 'refs/heads/codex/aws-pilot-1052-build'
     runs-on: ubuntu-latest
+    concurrency:
+      group: saathi-aws-pilot-1052-backend
+      cancel-in-progress: false
     outputs:
       api_base_url: ${{ steps.verify.outputs.api_base_url }}
     steps:

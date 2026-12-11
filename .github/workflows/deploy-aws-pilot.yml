@@ -1,0 +1,103 @@
+name: Deploy Saathi to the pilot AWS account
+
+on:
+  push:
+    branches: [codex/aws-pilot-1052-build]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ap-southeast-2
+  PILOT_ACCOUNT: '902284151052'
+  PILOT_STACK: kishan-saathi-pilot
+  PILOT_SERVICE: saathi-api
+
+jobs:
+  backend:
+    if: github.repository == 'anikeaty08/kishan-saathi' && github.ref == 'refs/heads/codex/aws-pilot-1052-build'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: saathi-aws-pilot-1052-backend
+      cancel-in-progress: false
+    outputs:
+      api_base_url: ${{ steps.verify.outputs.api_base_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assume the pilot deployment role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::902284151052:role/kishan-saathi-pilot-github
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify the AWS account
+        run: test "$(aws sts get-caller-identity --query Account --output text)" = "$PILOT_ACCOUNT"
+
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+
+      - name: Build and publish the pilot image
+        id: build
+        working-directory: backend
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          set -euo pipefail
+          IMAGE_URI="$REGISTRY/$PILOT_STACK:$GITHUB_SHA"
+          if ! aws ecr batch-get-image --repository-name "$PILOT_STACK" --image-ids "imageTag=$GITHUB_SHA" \
+            --query 'length(images)' --output text | grep -qx 1; then
+            docker build -t "$IMAGE_URI" .
+            docker push "$IMAGE_URI"
+          fi
+          echo "image=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+
+      - name: Render the new ECS task definition
+        id: render
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          set -euo pipefail
+          aws ecs describe-task-definition --task-definition "$PILOT_STACK" --query taskDefinition \
+            | jq --arg image "$IMAGE" '
+                del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,
+                    .registeredAt,.registeredBy,.deregisteredAt)
+                | (.containerDefinitions[] | select(.name=="saathi-api") | .image) = $image
+              ' > pilot-task.json
+          ARN=$(aws ecs register-task-definition --cli-input-json file://pilot-task.json \
+            --query taskDefinition.taskDefinitionArn --output text)
+          echo "arn=$ARN" >> "$GITHUB_OUTPUT"
+
+      - name: Roll the pilot service onto the verified image
+        env:
+          TASK_ARN: ${{ steps.render.outputs.arn }}
+        run: |
+          set -euo pipefail
+          aws ecs update-service --cluster "$PILOT_STACK" --service "$PILOT_SERVICE" \
+            --task-definition "$TASK_ARN" --desired-count 1 --query service.serviceName --output text
+          aws ecs wait services-stable --cluster "$PILOT_STACK" --services "$PILOT_SERVICE"
+          ACTIVE=$(aws ecs describe-services --cluster "$PILOT_STACK" --services "$PILOT_SERVICE" \
+            --query 'services[0].taskDefinition' --output text)
+          test "$ACTIVE" = "$TASK_ARN"
+
+      - name: Verify pilot readiness over HTTPS
+        id: verify
+        run: |
+          set -euo pipefail
+          API=$(aws cloudformation describe-stacks --stack-name "$PILOT_STACK" \
+            --query "Stacks[0].Outputs[?OutputKey=='ApiBaseUrl'].OutputValue | [0]" --output text)
+          [[ "$API" == https://*.cloudfront.net ]]
+          curl --fail --silent --show-error --retry 5 --retry-all-errors "$API/health/ready" \
+            | jq -e '.status == "ok"'
+          echo "api_base_url=$API" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: backend
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mobile-apk.yml
+    with:
+      api_base_url: ${{ needs.backend.outputs.api_base_url }}
+    secrets: inherit

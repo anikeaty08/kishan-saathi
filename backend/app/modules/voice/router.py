@@ -1,10 +1,10 @@
 """Authenticated request-based speech endpoints for Saathi chat."""
 
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 
 from app.core.config import Settings
@@ -13,6 +13,12 @@ from app.core.errors import ApplicationError
 from app.core.rate_limits import PaidOperationRateLimiter
 from app.modules.users.dependencies import get_current_farmer_id
 from app.modules.voice.dependencies import get_voice_service
+from app.modules.voice.realtime_service import (
+    RealtimeAnswer,
+    RealtimeOffer,
+    RealtimeStatus,
+    RealtimeVoiceService,
+)
 from app.modules.voice.schemas import VoiceTranscriptionResponse
 from app.modules.voice.service import IncomingAudio, VoiceService
 
@@ -20,6 +26,40 @@ router = APIRouter(prefix="/voice", tags=["saathi-voice"])
 
 FarmerId = Annotated[UUID, Depends(get_current_farmer_id)]
 Service = Annotated[VoiceService, Depends(get_voice_service)]
+
+
+def get_realtime_voice(request: Request) -> RealtimeVoiceService:
+    return cast(RealtimeVoiceService, request.app.state.realtime_voice)
+
+
+RealtimeService = Annotated[RealtimeVoiceService, Depends(get_realtime_voice)]
+
+
+@router.get("/realtime")
+async def realtime_availability(farmer_id: FarmerId, service: RealtimeService) -> dict[str, bool]:
+    return {"enabled": service.enabled(farmer_id)}
+
+
+@router.post("/chats/{chat_id}/realtime")
+async def start_realtime_call(
+    chat_id: UUID, offer: RealtimeOffer, farmer_id: FarmerId, service: RealtimeService
+) -> RealtimeAnswer:
+    return await service.start(farmer_id, chat_id, offer.sdp)
+
+
+@router.get("/chats/{chat_id}/realtime/{call_id}")
+async def realtime_call_status(
+    chat_id: UUID, call_id: UUID, farmer_id: FarmerId, service: RealtimeService
+) -> RealtimeStatus:
+    return await service.status(farmer_id, chat_id, call_id)
+
+
+@router.delete("/chats/{chat_id}/realtime/{call_id}", status_code=204)
+async def end_realtime_call(
+    chat_id: UUID, call_id: UUID, farmer_id: FarmerId, service: RealtimeService
+) -> Response:
+    await service.end(farmer_id, chat_id, call_id)
+    return Response(status_code=204)
 
 
 @router.post("/chats/{chat_id}/transcriptions", response_model=VoiceTranscriptionResponse)
@@ -67,7 +107,19 @@ async def speak_assistant_message(
     farmer_id: FarmerId,
     service: Service,
     limiter: Annotated[PaidOperationRateLimiter, Depends(get_paid_operation_rate_limiter)],
-) -> StreamingResponse:
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> Response:
+    headers = {"Cache-Control": "private, no-store", "X-AI-Generated-Voice": "true"}
+    if settings.voice_audio_backend == "openai":
+        # The provider verifies the entire clip before any bytes can be released.
+        async with limiter.request(farmer_id, "speech"):
+            verified = await service.speech(farmer_id, chat_id, message_id)
+        return Response(
+            content=verified.content,
+            media_type=verified.media_type,
+            headers={**headers, "X-Voice-Model": verified.model},
+        )
+
     result = await service.speech_stream(farmer_id, chat_id, message_id)
 
     async def audio() -> AsyncIterator[bytes]:
@@ -78,9 +130,5 @@ async def speak_assistant_message(
     return StreamingResponse(
         content=audio(),
         media_type=result.media_type,
-        headers={
-            "Cache-Control": "private, no-store",
-            "X-AI-Generated-Voice": "true",
-            "X-Voice-Model": result.model,
-        },
+        headers={**headers, "X-Voice-Model": result.model},
     )

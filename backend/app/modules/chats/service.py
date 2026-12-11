@@ -6,7 +6,7 @@ import json
 import re
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import structlog
@@ -223,6 +223,7 @@ class ChatService:
         *,
         preferred_language: SupportedLanguage | None,
         idempotency_key: str,
+        voice_user_message_id: UUID | None = None,
     ) -> SendMessageResponse:
         # Read context without holding a database lock across provider latency.
         chat = await self._chat(farmer_id, chat_id)
@@ -236,6 +237,8 @@ class ChatService:
             raise ApplicationError(code="CHAT_ARCHIVED", status_code=409)
         farm_id, plot_id = await self._effective_scope(farmer_id, chat)
         recent = await self._repository.recent_messages(farmer_id, chat_id, limit=10)
+        if voice_user_message_id is not None:
+            recent = [message for message in recent if message.id != voice_user_message_id]
         context = await self._context(
             farmer_id,
             chat,
@@ -322,6 +325,8 @@ class ChatService:
             # Reacquire and lock only for the atomic sequence allocation and
             # persistence. A concurrent completed retry wins by idempotency key.
             locked_chat = await self._chat(farmer_id, chat_id, for_update=True)
+            if voice_user_message_id is not None and locked_chat.archived_at is not None:
+                raise ApplicationError(code="CHAT_ARCHIVED", status_code=409)
             previous = await self._repository.get_send_operation(
                 farmer_id, chat_id, idempotency_key
             )
@@ -331,18 +336,25 @@ class ChatService:
                 await self._repository.rollback()
                 return SendMessageResponse.model_validate(previous.response)
             sequence = await self._repository.next_sequence(farmer_id, chat_id)
-            user_message = ChatMessage(
-                farmer_id=farmer_id,
-                chat_id=chat_id,
-                sequence=sequence,
-                role="user",
-                content=data.content,
-            )
-            self._repository.add(user_message)
+            if voice_user_message_id is None:
+                user_message = ChatMessage(
+                    farmer_id=farmer_id,
+                    chat_id=chat_id,
+                    sequence=sequence,
+                    role="user",
+                    content=data.content,
+                )
+                self._repository.add(user_message)
+                sequence += 1
+            else:
+                saved = await self._repository.message(farmer_id, chat_id, voice_user_message_id)
+                if saved is None or saved.role != "user" or saved.content != data.content:
+                    raise ApplicationError(code="CHAT_MESSAGE_NOT_FOUND", status_code=404)
+                user_message = saved
             assistant_message = ChatMessage(
                 farmer_id=farmer_id,
                 chat_id=chat_id,
-                sequence=sequence + 1,
+                sequence=sequence,
                 role="assistant",
                 content=content,
                 model=result.model,
@@ -350,8 +362,10 @@ class ChatService:
                 structured_content=reply.model_dump(mode="json"),
             )
             self._repository.add(assistant_message)
-            reminder_proposal = self._pending_reminder(
-                farmer_id, locked_chat, plot_id, reply.reminder_proposal
+            reminder_proposal = (
+                self._pending_reminder(farmer_id, locked_chat, plot_id, reply.reminder_proposal)
+                if voice_user_message_id is None
+                else None
             )
             if reminder_proposal is not None:
                 self._reminders.add(reminder_proposal)
@@ -381,7 +395,7 @@ class ChatService:
                     response=response.model_dump(mode="json"),
                 )
             )
-            if farm_id is not None or plot_id is not None:
+            if voice_user_message_id is None and (farm_id is not None or plot_id is not None):
                 self._memory_writer.schedule_scoped_message(
                     farmer_id,
                     locked_chat.id,
@@ -394,6 +408,43 @@ class ChatService:
             await self._repository.rollback()
             raise
         return response
+
+    async def record_voice_message(
+        self,
+        farmer_id: UUID,
+        chat_id: UUID,
+        *,
+        message_id: UUID,
+        role: Literal["user", "assistant"],
+        content: str,
+    ) -> None:
+        """Append a provider-observed voice caption through the chat's sequence lock."""
+        chat = await self._chat(farmer_id, chat_id, for_update=True)
+        if chat.archived_at is not None:
+            raise ApplicationError(code="CHAT_ARCHIVED", status_code=409)
+        farm_id, plot_id = await self._effective_scope(farmer_id, chat)
+        if await self._repository.message(farmer_id, chat_id, message_id) is not None:
+            return
+        message = ChatMessage(
+            id=message_id,
+            farmer_id=farmer_id,
+            chat_id=chat_id,
+            sequence=await self._repository.next_sequence(farmer_id, chat_id),
+            role=role,
+            content=content,
+        )
+        self._repository.add(message)
+        chat.updated_at = datetime.now(UTC)
+        if role == "user":
+            if chat.title == "New conversation":
+                chat.title = self._local_title(content)
+            if farm_id is not None or plot_id is not None:
+                self._memory_writer.schedule_scoped_message(
+                    farmer_id, chat_id, message,
+                    farm_id=farm_id if plot_id is None else None,
+                    plot_id=plot_id,
+                )
+        await self._repository.commit()
 
     async def stream_message(
         self,

@@ -1,8 +1,7 @@
 name: CI
 
 # Runs on every pull request and push to main: a pure code-quality gate with
-# no AWS access and no secrets, separate from .github/workflows/deploy-aws.yml
-# (which only runs on push to main and actually deploys).
+# no AWS access and no secrets. The pilot deployment uses its own workflow.
 
 on:
   pull_request:
@@ -36,6 +35,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.47.7'
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test

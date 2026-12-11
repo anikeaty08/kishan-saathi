@@ -43,7 +43,7 @@ Saathi can also start the conversation: an outbound call for a rain alert or a t
 
 - **Clients.** The Flutter app (text, photo, voice). In-app voice, Saathi calling a farmer, and a farmer phoning Saathi are all implemented (see section 6); the one remaining step is an account-level ElevenLabs telephony number, not backend code.
 - **Managed identity and voice.** AWS Cognito issues JWTs; ElevenLabs provides speech-to-text and low-latency streaming text-to-speech for the in-app voice turn.
-- **Backend (Docker on AWS App Runner).** FastAPI checks each token against Cognito's JWKS, then hands chat, diagnosis and voice turns to the Saathi Agent. The agent works through a tool and data layer that wraps Claude's vision capability for both leaf diagnosis and defect comparison.
+- **Backend (Docker on ECS Fargate).** FastAPI checks each token against Cognito's JWKS, then hands chat, diagnosis and voice turns to the Saathi Agent. The agent works through a tool and data layer that wraps Claude's vision capability for both leaf diagnosis and defect comparison.
 - **External APIs.** Claude, for reasoning, language, and vision — called either directly (`ANTHROPIC_API_KEY`) or through Amazon Bedrock's Converse API, authenticated either with AWS IAM (SigV4, no stored key — only when Bedrock access is in the same AWS account as the hosting account) or a Bedrock API key in Secrets Manager (needed whenever Bedrock billing is a separate AWS account from hosting). OpenWeather and Open-Meteo for weather; Nominatim and Open-Meteo geocoding to turn a farmer's location into coordinates; and Tavily web search.
 - **Data layer.** Mem0 memory, a private Amazon RDS PostgreSQL instance with schema managed by Alembic (any already-running Postgres, e.g. Supabase, also works), and Amazon S3 for private, encrypted leaf images. All data is scoped per farmer.
 - **Background workers.** Memory capture turns saved conversations into Mem0 memories (PostgreSQL → Mem0). Report retention deletes old reports from PostgreSQL. Object cleanup removes orphaned rows from PostgreSQL along with their S3 objects.
@@ -186,25 +186,12 @@ Background workers keep the data tidy:
 
 ![Deployment and infrastructure](docs/diagrams/08-deployment.png)
 
-- A push to `main` that touches the backend builds the Docker image, pushes it to Amazon ECR, and
-  updates the AWS App Runner service — a GitHub Actions workflow
-  (`.github/workflows/deploy-aws.yml`), the AWS equivalent of the Render auto-deploy this project
-  used before. Database migrations run from the container itself on start (the default, private
-  RDS deployment is not reachable from the GitHub runner), or from this workflow when pointed at
-  an already-running external Postgres instead.
-- The CloudFormation template at `infra/aws/apprunner.cfn.yaml` defines the App Runner service,
-  its ECR-pull role, an instance role scoped to exactly Bedrock Converse and the private S3
-  prefix, and — by default — a private Amazon RDS PostgreSQL instance reached only through a VPC
-  Connector, with its master password managed entirely by RDS in Secrets Manager.
-- The service runs one container: uvicorn + FastAPI, the Saathi Agent, and the background workers
-  (object cleanup, report retention, memory capture). Leaf diagnosis and defect comparison call
-  out to Claude (direct or via Bedrock) rather than loading any model weights into the container.
-- Secrets (Cognito app client ID, the database credential, and the provider keys) live in AWS
-  Secrets Manager and are injected as environment variables at start; Bedrock IAM access uses the
-  instance role's AWS credentials instead of a stored key.
-- The Flutter app talks to the service over HTTPS at the App Runner URL.
-- Everything else is a managed service: AWS Cognito, ElevenLabs, Claude (direct or Amazon
-  Bedrock), OpenWeather, Open-Meteo, Nominatim, Tavily, Mem0, Amazon S3, Amazon RDS PostgreSQL.
+- Production runs FastAPI on ECS Fargate behind an Application Load Balancer and CloudFront.
+- GitHub Actions publishes the backend image to ECR and updates the ECS service. The container
+  runs database migrations on start.
+- The [pilot stack](infra/aws/ecs-pilot.cfn.yaml) provisions a separate ECS service, encrypted
+  private PostgreSQL and S3 storage, and a fresh Cognito user pool.
+- [Deployment instructions](backend/docs/DEPLOYMENT.md) cover both environments.
 
 ---
 
@@ -249,7 +236,7 @@ Afterwards, the memory capture worker reads the saved conversation from PostgreS
 | Geocoding | Nominatim, Open-Meteo geocoding | Farmer's location to coordinates |
 | Database | Amazon RDS PostgreSQL + Alembic | Records and schema migrations |
 | Images | Amazon S3 | Private, encrypted leaf photos, read only through the backend |
-| Deploy | Docker + AWS App Runner | One container, ECR image, GitHub Actions auto-deploy |
+| Deploy | Docker + ECS Fargate | One container, ECR image, GitHub Actions auto-deploy |
 
 ---
 
@@ -258,10 +245,10 @@ Afterwards, the memory capture worker reads the saved conversation from PostgreS
 ![Privacy and security](docs/diagrams/11-privacy-security.png)
 
 - **Authentication.** Every API call carries a Cognito JWT, which FastAPI verifies against Cognito's JWKS before doing any work.
-- **Claude access.** Calls to Claude carry either a direct Anthropic API key or a Bedrock API key, both read from AWS Secrets Manager, or are SigV4-signed with the App Runner instance role's own AWS credentials (same-account Bedrock) — either way, never in the mobile app.
+- **Claude access.** Calls to Claude carry either a direct Anthropic API key or a Bedrock API key, both read from AWS Secrets Manager, or are SigV4-signed with the ECS task role's own AWS credentials (same-account Bedrock) — either way, never in the mobile app.
 - **Per-farmer isolation.** Every database row, memory and image is scoped by `user_id`. One farmer's data or memories are never returned for another farmer.
 - **Private images.** Leaf photos sit in one non-public, server-side-encrypted S3 bucket. The app never receives a bucket URL or credential; every read and write goes through the backend, which validates the owner prefix first. Postgres stores object keys, not images.
-- **Private database.** The default Amazon RDS instance has no public endpoint; App Runner reaches it only through a VPC Connector, and RDS manages its own master password in Secrets Manager.
+- **Private database.** The default Amazon RDS instance has no public endpoint; only the backend task can reach it, and RDS manages its own master password in Secrets Manager.
 - **Secrets.** API keys and the database credential live in AWS Secrets Manager and reach the container only as runtime environment variables, never in the app or the repository.
 - **Nothing kept forever.** The report retention worker deletes old reports, and the object cleanup worker removes orphaned photos and their rows.
 - **Safe advice.** The agent's compose step includes a safety check, and low-confidence diagnoses ask for a better photo instead of guessing.
@@ -276,7 +263,7 @@ Afterwards, the memory capture worker reads the saved conversation from PostgreS
 - Flutter app shell with Cognito sign-up and login.
 - FastAPI service with the JWT auth guard.
 - Amazon RDS PostgreSQL schema with Alembic migrations.
-- Docker image; AWS App Runner deploy via CloudFormation, with the container running its own migrations on start.
+- Docker image; ECS deployment with GitHub Actions, with the container running its own migrations on start.
 
 **Phase 2: Leaf diagnosis — done, on Claude vision**
 - Private photo upload from the app, stored in Amazon S3.

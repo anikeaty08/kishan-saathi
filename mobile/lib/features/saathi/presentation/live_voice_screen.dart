@@ -26,7 +26,6 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen>
     with WidgetsBindingObserver {
   late final AppController _app;
   late VoiceSession _session;
-  Future<void>? _pilotLookup;
 
   @override
   void initState() {
@@ -34,45 +33,20 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen>
     _app = context.read<AppController>();
     _session =
         widget.session ??
-        LiveVoiceSessionController(
+        RealtimeVoiceSessionController(
           chatId: widget.chatId,
-          transcribe: _app.transcribeChatVoice,
-          sendMessage: _app.sendMessage,
+          repository: RealtimeVoiceRepository(_app.apiClient),
           loadSpeech: _app.loadAssistantSpeech,
+          refreshChat: _app.loadChat,
           messages: () => _chat?.messages ?? const [],
         );
     _session.addListener(_refresh);
-    if (widget.session == null) _pilotLookup = _enableRealtimeIfInvited();
     WidgetsBinding.instance.addObserver(this);
     _app.addListener(_handleChatUpdate);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _handleChatUpdate();
     });
-  }
-
-  Future<void> _enableRealtimeIfInvited() async {
-    final repository = RealtimeVoiceRepository(_app.apiClient);
-    try {
-      if (!await repository.isEnabled().timeout(const Duration(seconds: 3)) ||
-          !mounted ||
-          _session.state != LiveVoiceSessionState.ready) {
-        return;
-      }
-    } catch (_) {
-      return;
-    }
-    _session
-      ..removeListener(_refresh)
-      ..dispose();
-    _session = RealtimeVoiceSessionController(
-      chatId: widget.chatId,
-      repository: repository,
-      loadSpeech: _app.loadAssistantSpeech,
-      refreshChat: _app.loadChat,
-      messages: () => _chat?.messages ?? const [],
-    )..addListener(_refresh);
-    _refresh();
   }
 
   @override
@@ -115,7 +89,6 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen>
   }
 
   Future<void> _primaryAction() async {
-    await _pilotLookup;
     if (!mounted) return;
     switch (_session.state) {
       case LiveVoiceSessionState.ready:

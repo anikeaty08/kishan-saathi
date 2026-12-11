@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     cognito_jwks_max_bytes: int = Field(default=256 * 1024, ge=1024, le=1024 * 1024)
     external_request_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     aws_region: str = "ap-southeast-2"
+    # Call an OpenAI model directly (api.openai.com). When set, this is preferred
+    # over both Claude transports everywhere a language/vision model is used.
+    openai_api_key: SecretStr = SecretStr("")
+    openai_model: str = "gpt-5.6-luna"
+    openai_reasoning_effort: Literal["low", "medium", "high"] = "low"
     # Call Claude directly (api.anthropic.com), bypassing Bedrock entirely.
     # When set, this is preferred over Bedrock everywhere a Claude call is
     # made (chat, leaf-vision diagnosis, progression comparison): the same
@@ -210,9 +215,9 @@ class Settings(BaseSettings):
             raise ValueError("S3_CONFIGURATION_REQUIRED")
         if not self.s3_prefix.replace("-", "").replace("_", "").isalnum():
             raise ValueError("S3_PREFIX_INVALID")
-        if self.leaf_inference_backend == "bedrock_claude" and not (
-            self.bedrock_configured or self.anthropic_configured
-        ):
+        if self.openai_configured and not self.openai_model.strip():
+            raise ValueError("OPENAI_MODEL_REQUIRED")
+        if self.leaf_inference_backend == "bedrock_claude" and not self.llm_configured:
             raise ValueError("LEAF_INFERENCE_REQUIRES_BEDROCK")
         if (
             self.leaf_inference_backend == "local_onnx" or self.progression_backend == "local_onnx"
@@ -223,6 +228,7 @@ class Settings(BaseSettings):
         # A Secrets Manager "key/value" secret injected without a JSON key arrives as a
         # whole JSON object; fail fast instead of sending it to providers as a credential.
         for name, value in (
+            ("OPENAI_API_KEY", self.openai_api_key.get_secret_value()),
             ("ANTHROPIC_API_KEY", self.anthropic_api_key.get_secret_value()),
             ("COGNITO_APP_CLIENT_ID", self.cognito_app_client_id),
             ("AUTH_RATE_LIMIT_HMAC_KEY", self.auth_rate_limit_hmac_key.get_secret_value()),
@@ -250,7 +256,7 @@ class Settings(BaseSettings):
                 raise ValueError("PRODUCTION_REQUIRES_COGNITO")
             if len(self.auth_rate_limit_hmac_key.get_secret_value()) < 32:
                 raise ValueError("PRODUCTION_REQUIRES_AUTH_RATE_LIMIT_HMAC_KEY")
-            if not (self.bedrock_configured or self.anthropic_configured):
+            if not self.llm_configured:
                 raise ValueError("PRODUCTION_REQUIRES_BEDROCK")
             if not self.openweather_configured:
                 raise ValueError("PRODUCTION_REQUIRES_OPENWEATHER")
@@ -273,14 +279,26 @@ class Settings(BaseSettings):
         return bool(self.anthropic_api_key.get_secret_value().strip())
 
     @property
-    def effective_llm_model_id(self) -> str:
-        """The model id string passed to a Claude call.
+    def openai_configured(self) -> bool:
+        return bool(self.openai_api_key.get_secret_value().strip())
 
-        Anthropic's own id when calling Claude directly (no Bedrock involved
-        and no "global."-prefixed Bedrock inference-profile id would mean
-        anything to it), else Bedrock's model id.
+    @property
+    def llm_configured(self) -> bool:
+        """Whether any language/vision model transport is available."""
+
+        return self.openai_configured or self.anthropic_configured or self.bedrock_configured
+
+    @property
+    def effective_llm_model_id(self) -> str:
+        """The model id string passed to the selected transport.
+
+        The OpenAI model when OpenAI is configured. Otherwise Anthropic's own id
+        when calling Claude directly (a "global."-prefixed Bedrock inference-profile
+        id would mean nothing to it), else Bedrock's model id.
         """
 
+        if self.openai_configured:
+            return self.openai_model.strip()
         return self.anthropic_model_id if self.anthropic_configured else self.bedrock_model_id
 
     @property

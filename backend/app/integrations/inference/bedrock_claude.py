@@ -2,7 +2,8 @@
 
 This is a provider *plugin* behind the existing :class:`LeafInferenceProvider`
 protocol. It gives the product a working, honestly-labelled classifier today
-(``model_name="bedrock-claude-vision"``) without inventing false certainty.
+(``model_name="bedrock-claude-vision"``, or ``"openai-vision"`` when OpenAI is
+the configured transport) without inventing false certainty.
 When an evaluated, trained checkpoint is ready, it ships as a second class
 implementing the same protocol; swapping ``LEAF_INFERENCE_BACKEND`` is the
 only change required anywhere else in the codebase (see
@@ -97,8 +98,6 @@ class _CaseAssessment(BaseModel):
 class BedrockClaudeLeafInferenceProvider:
     """Vision-model classifier constrained to the reviewed PlantWild label set."""
 
-    _MODEL_NAME = "bedrock-claude-vision"
-
     def __init__(
         self,
         settings: Settings,
@@ -107,6 +106,10 @@ class BedrockClaudeLeafInferenceProvider:
     ) -> None:
         self._client = client or BedrockConverseClient(settings)
         self._model = settings.effective_leaf_inference_model_id
+        # Stored with every assessment, so it must name the model family really used.
+        self._model_name = (
+            "openai-vision" if settings.openai_configured else "bedrock-claude-vision"
+        )
         self._max_tokens = settings.leaf_inference_max_tokens
 
     async def diagnose(
@@ -181,7 +184,7 @@ class BedrockClaudeLeafInferenceProvider:
         return CaseInference(
             combined_predictions=combined,
             images=images,
-            model_name=self._MODEL_NAME,
+            model_name=self._model_name,
             model_version=self._model,
         )
 

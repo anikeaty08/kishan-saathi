@@ -277,6 +277,12 @@ class _AuthScreenState extends State<AuthScreen> {
       }
     } on ApiException catch (error) {
       if (!mounted) return;
+      if (_createAccount && error.code == 'AUTH_ACCOUNT_EXISTS') {
+        setState(() => _createAccount = false);
+        _passwordController.clear();
+        showAppSnackBar(context, context.localizedError(error));
+        return;
+      }
       if (error.code == 'AUTH_EMAIL_UNCONFIRMED') {
         await _showEmailConfirmation();
         return;

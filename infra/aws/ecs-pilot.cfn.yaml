@@ -302,7 +302,7 @@ Resources:
             - {Name: OPENAI_MODEL, Value: gpt-5.6-luna}
             - {Name: LEAF_INFERENCE_BACKEND, Value: bedrock_claude}
             - {Name: VOICE_AUDIO_BACKEND, Value: openai}
-            - {Name: VOICE_MAX_SPEECH_CHARACTERS, Value: '3800'}
+            - {Name: VOICE_MAX_SPEECH_CHARACTERS, Value: '12000'}
           Secrets:
             - {Name: DATABASE_PASSWORD, ValueFrom: !Sub '${Database.MasterUserSecret.SecretArn}:password::'}
             - {Name: AUTH_RATE_LIMIT_HMAC_KEY, ValueFrom: !Ref AuthRateSecret}

@@ -291,7 +291,8 @@ Resources:
             - {Name: AWS_REGION, Value: !Ref 'AWS::Region'}
             - {Name: DATABASE_HOST, Value: !GetAtt Database.Endpoint.Address}
             - {Name: DATABASE_USER, Value: saathi}
-            - {Name: DATABASE_PASSWORD_SECRET_ID, Value: !GetAtt Database.MasterUserSecret.SecretArn}
+            - Name: DATABASE_PASSWORD_SECRET_ID
+              Value: !GetAtt Database.MasterUserSecret.SecretArn
             - {Name: COGNITO_REGION, Value: !Ref 'AWS::Region'}
             - {Name: COGNITO_USER_POOL_ID, Value: !Ref UserPool}
             - {Name: COGNITO_APP_CLIENT_ID, Value: !Ref UserPoolClient}

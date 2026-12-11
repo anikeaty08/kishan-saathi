@@ -87,6 +87,7 @@ class Settings(BaseSettings):
     voice_speech_requests_per_minute: int = Field(default=12, ge=1, le=120)
     realtime_voice_api_key: SecretStr = SecretStr("")
     realtime_voice_pilot_farmers: frozenset[UUID] = frozenset()
+    voice_audio_backend: Literal["elevenlabs", "openai"] = "elevenlabs"
     progression_requests_per_minute: int = Field(default=4, ge=1, le=60)
     diagnosis_requests_per_minute: int = Field(default=6, ge=1, le=60)
     chat_requests_per_minute: int = Field(default=8, ge=1, le=120)
@@ -319,6 +320,12 @@ class Settings(BaseSettings):
     @property
     def elevenlabs_configured(self) -> bool:
         return bool(self.elevenlabs_api_key.strip() and self.elevenlabs_voice_id.strip())
+
+    @property
+    def voice_audio_configured(self) -> bool:
+        if self.voice_audio_backend == "openai":
+            return bool(self.realtime_voice_api_key.get_secret_value().strip())
+        return self.elevenlabs_configured
 
     @property
     def elevenlabs_calling_configured(self) -> bool:

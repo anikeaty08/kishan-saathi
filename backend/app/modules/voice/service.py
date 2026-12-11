@@ -126,7 +126,11 @@ class VoiceService:
             raise ApplicationError(code="CHAT_MESSAGE_NOT_FOUND", status_code=404)
         if len(message.content) > self._settings.voice_max_speech_characters:
             raise ApplicationError(code="VOICE_TEXT_TOO_LONG", status_code=422)
-        text_chunks = self._speech_chunks(message.content)
+        text_chunks = (
+            [message.content.strip()]
+            if self._settings.voice_audio_backend == "openai"
+            else self._speech_chunks(message.content)
+        )
         first = await self._provider.synthesize_stream(SpeechSynthesisRequest(text=text_chunks[0]))
 
         async def content() -> AsyncIterator[bytes]:

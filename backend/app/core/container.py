@@ -9,6 +9,7 @@ from app.integrations.anthropic.client import AnthropicDirectClient
 from app.integrations.audio.calls_provider import CallingProvider, UnavailableCallingProvider
 from app.integrations.audio.elevenlabs import ElevenLabsAudioProvider
 from app.integrations.audio.elevenlabs_calls import ElevenLabsCallingProvider
+from app.integrations.audio.openai_speech import OpenAIAudioProvider
 from app.integrations.audio.provider import AudioProvider, UnavailableAudioProvider
 from app.integrations.auth.accounts import AccountAuthProvider, UnavailableAccountAuthProvider
 from app.integrations.auth.cognito import CognitoAuthProvider
@@ -136,11 +137,13 @@ def build_progression_provider(settings: Settings) -> ProgressionProvider:
 
 
 def build_audio_provider(settings: Settings) -> AudioProvider:
-    """Select ElevenLabs speech, or fail honestly until it is configured."""
+    """Select the configured provider for voice notes and reviewed speech."""
 
-    if settings.elevenlabs_configured:
-        return ElevenLabsAudioProvider(settings)
-    return UnavailableAudioProvider()
+    if not settings.voice_audio_configured:
+        return UnavailableAudioProvider()
+    if settings.voice_audio_backend == "openai":
+        return OpenAIAudioProvider(settings.realtime_voice_api_key.get_secret_value())
+    return ElevenLabsAudioProvider(settings)
 
 
 def build_calling_provider(settings: Settings) -> CallingProvider:

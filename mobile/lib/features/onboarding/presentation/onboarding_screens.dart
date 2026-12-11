@@ -1154,13 +1154,22 @@ class LanguageSetupScreen extends StatelessWidget {
                 child: SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: () {
+                    onPressed: () async {
                       final controller = context.read<AppController>();
                       if (!controller.isAuthenticated) {
                         context.go('/auth');
                         return;
                       }
-                      context.push('/onboarding/permissions?preview=$preview');
+                      try {
+                        await controller.setLocale(controller.locale.languageCode);
+                        if (context.mounted) {
+                          context.push('/onboarding/permissions?preview=$preview');
+                        }
+                      } on ApiException catch (error) {
+                        if (context.mounted) {
+                          showAppSnackBar(context, context.localizedError(error));
+                        }
+                      }
                     },
                     child: Text(context.tr('continue')),
                   ),

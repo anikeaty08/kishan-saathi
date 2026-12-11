@@ -2357,13 +2357,11 @@ class _CollapsibleSection extends StatelessWidget {
   const _CollapsibleSection({
     required this.title,
     required this.icon,
-    this.text,
     this.values = const [],
   });
 
   final String title;
   final IconData icon;
-  final String? text;
   final List<String> values;
 
   @override
@@ -2381,11 +2379,6 @@ class _CollapsibleSection extends StatelessWidget {
         leading: Icon(icon, size: 18, color: AppColors.forest),
         title: Text(title, style: Theme.of(context).textTheme.labelLarge),
         children: [
-          if (text case final body?)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AssistantRichText(body),
-            ),
           for (final value in values)
             Padding(
               padding: const EdgeInsets.only(top: 7),

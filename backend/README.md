@@ -17,7 +17,9 @@ integration boundaries:
   an evaluated trained checkpoint can replace either later by adding one new class, with no other
   code changes. The transport itself is also swappable behind one typed protocol
   (`ConverseTransport`): when `ANTHROPIC_API_KEY` is set it is preferred everywhere over Bedrock,
-  with identical orchestration either way. On Bedrock, production signs every request with the
+  with identical orchestration either way. When `OPENAI_API_KEY` is set, an OpenAI model
+  (`OPENAI_MODEL`, default `gpt-5.6-luna`) is used instead of Claude through the same protocol,
+  with response storage turned off (`store: false`). On Bedrock, production signs every request with the
   caller's IAM identity (`BEDROCK_USE_IAM=true`, SigV4) when Bedrock access is in the same AWS
   account as the hosting account — otherwise it reads a Bedrock API key from Secrets Manager
   instead, since IAM/SigV4 auth only grants access within one account.
@@ -61,6 +63,7 @@ The API exposes OpenAPI at `/docs`, liveness at `/health/live`, and database-bac
 | App | `APP_ENV=production`, `DEBUG=false`, `AUTH_RATE_LIMIT_HMAC_KEY` |
 | Database | `DATABASE_URL` with TLS, pool size and timeout settings |
 | Cognito | `COGNITO_REGION`, `COGNITO_USER_POOL_ID`, `COGNITO_APP_CLIENT_ID` |
+| OpenAI (optional, takes priority over Claude) | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT` |
 | Claude | Either `ANTHROPIC_API_KEY` (calls Claude directly, preferred when set) or Bedrock: `BEDROCK_MODEL_ID`, `BEDROCK_REGION`, and either `BEDROCK_USE_IAM=true` (Bedrock in the same AWS account) or `BEDROCK_API_KEY` (Bedrock billed on a different account) |
 | Leaf vision | `LEAF_INFERENCE_BACKEND=bedrock_claude` (swap to a trained-model backend later without touching other code) |
 | S3 storage | `STORAGE_BACKEND=s3`, `S3_BUCKET`, `S3_REGION` (defaults to `AWS_REGION`), optional `S3_KMS_KEY_ID` |

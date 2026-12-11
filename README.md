@@ -88,7 +88,9 @@ A photo question needs Claude's vision; a sowing question needs weather and memo
 ![Crop and leaf vision pipeline](docs/diagrams/04-leaf-ml-pipeline.png)
 
 1. The farmer snaps a leaf; the app sends it to FastAPI, which sanitizes it (strips EXIF, resizes, re-encodes) and stores it privately in Amazon S3. The client never talks to the bucket directly.
-2. Two Claude-on-Bedrock vision calls run, each behind its own typed provider protocol so a trained checkpoint can later replace either with no other code changes:
+2. Diagnosis and progression comparison run on the trained ConvNeXt classifier (`local_onnx`, the
+   production setting shown in the diagram) or on a vision model (Claude, or OpenAI when
+   `OPENAI_API_KEY` is set), each behind its own typed provider protocol so a trained checkpoint can later replace either with no other code changes:
    - **Leaf diagnosis (`diagnose_leaf`):** ranked crop/disease candidates, constrained to a reviewed label manifest, plus a per-image quality score.
    - **Defect/progression comparison (`compare_defect`):** a non-diagnostic visual-change read (improving/worsening/unchanged/unclear) against earlier photos of the same case, so progress can be tracked.
 3. The results are combined into a label, severity and confidence.

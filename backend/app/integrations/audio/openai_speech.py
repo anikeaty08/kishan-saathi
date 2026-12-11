@@ -191,10 +191,10 @@ class OpenAIAudioProvider:
                 verified = await self.synthesize(SpeechSynthesisRequest(text=segment))
                 encoded = encoder.encode(_pcm(verified.content))
                 if encoded:
-                    yield encoded
+                    yield bytes(encoded)
             tail = encoder.flush()
             if tail:
-                yield tail
+                yield bytes(tail)
 
         return SpeechSynthesisStream(content(), "audio/mpeg", _SPEECH_MODEL, _VOICE)
 

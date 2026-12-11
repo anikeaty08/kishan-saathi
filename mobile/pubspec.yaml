@@ -59,6 +59,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   just_audio: ^0.10.6
+  flutter_webrtc: 1.7.0
 
 dev_dependencies:
   flutter_test:

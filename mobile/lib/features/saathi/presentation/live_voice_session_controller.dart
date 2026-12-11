@@ -23,7 +23,23 @@ enum LiveVoiceSessionState {
   ended,
 }
 
-class LiveVoiceSessionController extends ChangeNotifier {
+abstract class VoiceSession extends ChangeNotifier {
+  LiveVoiceSessionState get state;
+  String? get farmerCaption;
+  String? get assistantCaption;
+  bool get handsFree => false;
+  bool get muted => false;
+  Future<void> startListening();
+  Future<void> finishFarmerTurn([List<ChatMessageModel>? messages]);
+  Future<void> stopSaathiAndListen();
+  Future<void> retry();
+  Future<void> pause();
+  Future<void> toggleMute() => pause();
+  Future<void> end();
+  void acceptMessages(List<ChatMessageModel> messages);
+}
+
+class LiveVoiceSessionController extends VoiceSession {
   factory LiveVoiceSessionController({
     required String chatId,
     required VoiceTranscriber transcribe,
@@ -54,8 +70,11 @@ class LiveVoiceSessionController extends ChangeNotifier {
   final LiveVoiceMessages _messages;
   final VoiceTurnIO _voice;
 
+  @override
   LiveVoiceSessionState state = LiveVoiceSessionState.ready;
+  @override
   String? farmerCaption;
+  @override
   String? assistantCaption;
   String? errorCode;
   bool _disposed = false;
@@ -63,6 +82,7 @@ class LiveVoiceSessionController extends ChangeNotifier {
 
   bool get isActive => state != LiveVoiceSessionState.ended;
 
+  @override
   Future<void> startListening() async {
     if (_disposed ||
         (state != LiveVoiceSessionState.ready &&
@@ -92,6 +112,7 @@ class LiveVoiceSessionController extends ChangeNotifier {
     }
   }
 
+  @override
   void acceptMessages(List<ChatMessageModel> messages) {
     if (_disposed || messages.isEmpty) return;
     final assistant = messages.reversed.cast<ChatMessageModel?>().firstWhere(
@@ -108,6 +129,7 @@ class LiveVoiceSessionController extends ChangeNotifier {
     }
   }
 
+  @override
   Future<void> finishFarmerTurn([List<ChatMessageModel>? messages]) async {
     if (_disposed || state != LiveVoiceSessionState.listening) return;
     final before = (messages ?? _messages())
@@ -159,12 +181,14 @@ class LiveVoiceSessionController extends ChangeNotifier {
     }
   }
 
+  @override
   Future<void> stopSaathiAndListen() async {
     if (_disposed || state != LiveVoiceSessionState.speaking) return;
     await _voice.stopSpeech();
     await _startNextTurn();
   }
 
+  @override
   Future<void> retry() async {
     if (_disposed || state != LiveVoiceSessionState.error) return;
     state = LiveVoiceSessionState.ready;
@@ -173,6 +197,7 @@ class LiveVoiceSessionController extends ChangeNotifier {
     await startListening();
   }
 
+  @override
   Future<void> pause() async {
     if (_disposed || state == LiveVoiceSessionState.ended) return;
     await _stopLocalAudio();
@@ -180,6 +205,7 @@ class LiveVoiceSessionController extends ChangeNotifier {
     _notify();
   }
 
+  @override
   Future<void> end() async {
     if (_disposed) return;
     await _stopLocalAudio();

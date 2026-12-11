@@ -21,7 +21,7 @@ integration boundaries:
   caller's IAM identity (`BEDROCK_USE_IAM=true`, SigV4) when Bedrock access is in the same AWS
   account as the hosting account — otherwise it reads a Bedrock API key from Secrets Manager
   instead, since IAM/SigV4 auth only grants access within one account.
-- Amazon RDS for PostgreSQL (private, reached only through an App Runner VPC Connector) stores
+- Amazon RDS for PostgreSQL (private, accessible from the ECS task) stores
   profiles, farms, plots, crop cycles, diagnoses, chat history, reminders, weather snapshots,
   memory records, activity timelines, reports, cleanup jobs, and provider-usage events. Any other
   already-running Postgres (e.g. Supabase) is also supported as a drop-in alternative.
@@ -84,17 +84,10 @@ idempotency key replays the stored result without duplicating messages.
 
 ### Database: Amazon RDS for PostgreSQL
 
-The default, `infra/aws/apprunner.cfn.yaml` with `DatabaseMode=rds` (the default), provisions a
-private RDS PostgreSQL instance with no public endpoint. App Runner reaches it only through an
-`AWS::AppRunner::VpcConnector` in the same VPC, and RDS's own `ManageMasterUserPassword` feature
-owns the master password in Secrets Manager — nothing to generate or store by hand. The
-container migrates itself on start (`RUN_MIGRATIONS_ON_START=1`) because that private subnet is
-not reachable from the GitHub Actions runner; `DATABASE_HOST`/`DATABASE_PORT`/`DATABASE_NAME` are
-plain env vars and `DATABASE_USER`/`DATABASE_PASSWORD` are injected from the RDS-managed secret.
-
-`DatabaseMode=external` keeps the alternative path for anyone who already has a running Postgres
-elsewhere (e.g. Supabase): pass a full `DATABASE_URL` secret ARN instead, reachable over the
-public internet; migrations then run from the GitHub Actions workflow as before:
+The ECS service connects to private RDS PostgreSQL over TLS. RDS manages the database
+password in Secrets Manager. The container applies migrations at startup when
+`RUN_MIGRATIONS_ON_START=1`. For local development or external PostgreSQL, set
+`DATABASE_URL` directly:
 
 ```bash
 DATABASE_URL='postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER:5432/postgres?sslmode=require' \
@@ -122,7 +115,7 @@ The adapter calls the official Converse endpoint directly, either with a Bedrock
 from Secrets Manager (`BEDROCK_USE_IAM=false`, the default — required whenever the AWS account
 paying for Bedrock tokens differs from the account hosting this service, since IAM/SigV4 auth
 only grants access within one account) or with a SigV4-signed request built from the process's
-own AWS credentials (`BEDROCK_USE_IAM=true`; on AWS this is the App Runner instance role, so no
+own AWS credentials (`BEDROCK_USE_IAM=true`; on AWS this is the ECS task role, so no
 key is stored anywhere — but only correct when Bedrock access is in that same account). It uses
 validated JSON-schema outputs, bounded retries, a maximum four-step tool
 loop, deterministic Pydantic safety validation, a second structured safety review, and usage
@@ -186,12 +179,8 @@ bounded five-minute cold path.
 
 ## AWS deployment
 
-The repository's `infra/aws/apprunner.cfn.yaml` CloudFormation template defines the App Runner
-service, its ECR-pull role, and an instance role scoped to exactly Bedrock Converse and the
-private S3 prefix. `.github/workflows/deploy-aws.yml` builds the image, runs Alembic against the
-real database, and updates the service on every push to `main` — the AWS equivalent of the
-Render Blueprint this project used before. Follow
-[the deployment runbook](docs/DEPLOYMENT.md) before creating the stack.
+GitHub Actions builds the backend image, pushes it to ECR, and updates ECS.
+See the [deployment runbook](docs/DEPLOYMENT.md) for the production and pilot workflows.
 
 ## Known limitations
 

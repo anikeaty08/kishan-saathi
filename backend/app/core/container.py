@@ -9,6 +9,7 @@ from app.integrations.anthropic.client import AnthropicDirectClient
 from app.integrations.audio.calls_provider import CallingProvider, UnavailableCallingProvider
 from app.integrations.audio.elevenlabs import ElevenLabsAudioProvider
 from app.integrations.audio.elevenlabs_calls import ElevenLabsCallingProvider
+from app.integrations.audio.openai_speech import OpenAIAudioProvider
 from app.integrations.audio.provider import AudioProvider, UnavailableAudioProvider
 from app.integrations.auth.accounts import AccountAuthProvider, UnavailableAccountAuthProvider
 from app.integrations.auth.cognito import CognitoAuthProvider
@@ -26,6 +27,7 @@ from app.integrations.llm.bedrock_converse import BedrockConverseProvider
 from app.integrations.llm.provider import LLMProvider, UnavailableLLMProvider
 from app.integrations.memory.mem0 import Mem0MemoryProvider
 from app.integrations.memory.provider import MemoryProvider, UnavailableMemoryProvider
+from app.integrations.openai.client import OpenAIDirectClient
 from app.integrations.progression.bedrock_converse import BedrockProgressionProvider
 from app.integrations.progression.provider import (
     ProgressionProvider,
@@ -70,13 +72,15 @@ def build_object_storage(settings: Settings) -> ObjectStorageProvider:
     return LocalObjectStorage(settings.local_storage_path)
 
 
-def _claude_transport(settings: Settings) -> ConverseTransport:
-    """Prefer calling Claude directly over Bedrock whenever it is configured.
+def _llm_transport(settings: Settings) -> ConverseTransport:
+    """Select OpenAI, then direct Claude, then Bedrock, by what is configured.
 
-    Both implement the same :class:`ConverseTransport` contract, so every
+    All implement the same :class:`ConverseTransport` contract, so every
     caller below is unchanged by which one it receives.
     """
 
+    if settings.openai_configured:
+        return OpenAIDirectClient(settings)
     if settings.anthropic_configured:
         return AnthropicDirectClient(settings)
     return BedrockConverseClient(settings)
@@ -90,20 +94,18 @@ def build_leaf_inference_provider(settings: Settings) -> LeafInferenceProvider:
     needed anywhere in the codebase once an evaluated model is ready.
     """
 
-    if settings.leaf_inference_backend == "bedrock_claude" and (
-        settings.bedrock_configured or settings.anthropic_configured
-    ):
-        return BedrockClaudeLeafInferenceProvider(settings, client=_claude_transport(settings))
+    if settings.leaf_inference_backend == "bedrock_claude" and settings.llm_configured:
+        return BedrockClaudeLeafInferenceProvider(settings, client=_llm_transport(settings))
     if settings.leaf_inference_backend == "local_onnx":
         return _local_classifier(settings.leaf_model_dir)
     return UnavailableLeafInferenceProvider()
 
 
 def build_llm_provider(settings: Settings, usage_sink: AIUsageSink | None = None) -> LLMProvider:
-    if not (settings.bedrock_configured or settings.anthropic_configured):
+    if not settings.llm_configured:
         return UnavailableLLMProvider()
     return BedrockConverseProvider(
-        settings, client=_claude_transport(settings), usage_sink=usage_sink
+        settings, client=_llm_transport(settings), usage_sink=usage_sink
     )
 
 
@@ -129,17 +131,19 @@ def build_progression_provider(settings: Settings) -> ProgressionProvider:
         from app.integrations.progression.local_onnx import LocalProgressionProvider
 
         return LocalProgressionProvider(_local_classifier(settings.leaf_model_dir))
-    if not (settings.bedrock_configured or settings.anthropic_configured):
+    if not settings.llm_configured:
         return UnavailableProgressionProvider()
-    return BedrockProgressionProvider(settings, client=_claude_transport(settings))
+    return BedrockProgressionProvider(settings, client=_llm_transport(settings))
 
 
 def build_audio_provider(settings: Settings) -> AudioProvider:
-    """Select ElevenLabs speech, or fail honestly until it is configured."""
+    """Select the configured provider for voice notes and reviewed speech."""
 
-    if settings.elevenlabs_configured:
-        return ElevenLabsAudioProvider(settings)
-    return UnavailableAudioProvider()
+    if not settings.voice_audio_configured:
+        return UnavailableAudioProvider()
+    if settings.voice_audio_backend == "openai":
+        return OpenAIAudioProvider(settings.realtime_voice_api_key.get_secret_value())
+    return ElevenLabsAudioProvider(settings)
 
 
 def build_calling_provider(settings: Settings) -> CallingProvider:

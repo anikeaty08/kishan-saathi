@@ -86,7 +86,15 @@ class RealtimeVoicePeer {
         gathered.complete();
       }
     };
-    await peer.setLocalDescription(await peer.createOffer());
+    await peer.setLocalDescription(
+      await peer.createOffer({
+        'mandatory': {
+          'OfferToReceiveAudio': true,
+          'OfferToReceiveVideo': false,
+        },
+        'optional': [],
+      }),
+    );
     try {
       await gathered.future.timeout(const Duration(seconds: 4));
     } on TimeoutException {

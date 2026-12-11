@@ -1,4 +1,9 @@
 {
+  "passwordRequired": "Enter your password.",
+  "passwordRequirements": "Use 12 or more characters with uppercase, lowercase, a number, and a symbol.",
+  "talkLive": "Talk live with Saathi",
+  "dictateMessage": "Dictate into message",
+  "voiceTranscriptAdded": "Words added to the message. Tap Send to ask Saathi.",
   "@@locale": "mr",
   "appName": "KrishiSathi",
   "tagline": "प्रत्येक शेतासाठी स्पष्ट निर्णय",

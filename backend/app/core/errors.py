@@ -2,6 +2,7 @@
 
 from typing import Any
 
+import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -72,6 +73,10 @@ def register_error_handlers(app: FastAPI) -> None:
         request: Request,
         exc: ApplicationError,
     ) -> JSONResponse:
+        if _is_voice_setup(request):
+            structlog.get_logger("voice").warning(
+                "voice.setup_rejected", code=exc.code, status_code=exc.status_code
+            )
         return _response(
             request,
             status_code=exc.status_code,
@@ -84,6 +89,14 @@ def register_error_handlers(app: FastAPI) -> None:
         request: Request,
         exc: RequestValidationError,
     ) -> JSONResponse:
+        if _is_voice_setup(request):
+            structlog.get_logger("voice").warning(
+                "voice.setup_validation_failed",
+                fields=[
+                    {"field": ".".join(str(part) for part in error["loc"]), "code": error["type"]}
+                    for error in exc.errors()
+                ],
+            )
         return _response(
             request,
             status_code=422,
@@ -119,3 +132,12 @@ def register_error_handlers(app: FastAPI) -> None:
             status_code=500,
             code="INTERNAL_ERROR",
         )
+
+
+def _is_voice_setup(request: Request) -> bool:
+    path = request.url.path
+    return (
+        request.method == "POST"
+        and path.startswith("/api/v1/voice/chats/")
+        and path.endswith("/realtime")
+    )

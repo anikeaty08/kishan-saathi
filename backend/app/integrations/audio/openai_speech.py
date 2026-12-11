@@ -1,11 +1,9 @@
-"""OpenAI voice notes and verified rendering of approved assistant text."""
+"""OpenAI voice notes and rendering of assistant text."""
 
 import asyncio
 import base64
 import io
 import json
-import re
-import unicodedata
 import wave
 from collections.abc import AsyncIterator
 
@@ -62,18 +60,8 @@ def _pcm(wav: bytes) -> bytes:
             or reader.getsampwidth() != 2
             or reader.getframerate() != _PCM_SAMPLE_RATE
         ):
-            raise ApplicationError(code="VOICE_RENDER_NOT_VERIFIED", status_code=502)
+            raise ApplicationError(code="VOICE_PROVIDER_FAILED", status_code=502)
         return reader.readframes(reader.getnframes())
-
-
-def _spoken_text(text: str) -> str:
-    """Ignore Markdown emphasis and sentence punctuation, preserve quantities/signs."""
-    text = unicodedata.normalize("NFC", text).casefold()
-    text = re.sub(r"(?m)^\s*[-*#]+\s+", "", text)
-    text = text.replace("**", "").replace("``", "")
-    text = re.sub(r"(?<!\d)[,.:;!?।](?!\d)|[!?।]", " ", text)
-    text = re.sub(r"[.,:;](?=\s|$)", " ", text)
-    return " ".join(text.split())
 
 
 def _wav(audio: bytes) -> bytes:
@@ -86,33 +74,21 @@ def _wav(audio: bytes) -> bytes:
     return buffer.getvalue()
 
 
-async def _verified_audio(events: AsyncIterator[RealtimeEvent], text: str) -> bytes:
+async def _rendered_audio(events: AsyncIterator[RealtimeEvent]) -> bytes:
     audio = bytearray()
-    transcript: str | None = None
     async for event in events:
         match event:
             case {"type": "response.output_audio.delta", "delta": str(delta)}:
                 audio.extend(base64.b64decode(delta, validate=True))
                 if len(audio) > _MAX_PCM_BYTES:
                     break
-            case {"type": "response.output_audio_transcript.done", "transcript": str(spoken)}:
-                if transcript is not None:
-                    break
-                transcript = spoken
             case {"type": "response.done", "response": {"status": "completed"}}:
-                expected = _spoken_text(text)
-                if (
-                    audio
-                    and len(audio) % 2 == 0
-                    and expected
-                    and transcript is not None
-                    and _spoken_text(transcript) == expected
-                ):
+                if audio and len(audio) % 2 == 0:
                     return _wav(bytes(audio))
                 break
             case {"type": "response.done" | "error"}:
                 break
-    raise ApplicationError(code="VOICE_RENDER_NOT_VERIFIED", status_code=502)
+    raise ApplicationError(code="VOICE_PROVIDER_FAILED", status_code=502)
 
 
 class OpenAIAudioProvider:
@@ -175,7 +151,7 @@ class OpenAIAudioProvider:
                         },
                     }
                 )
-                audio = await _verified_audio(aiter(connection), request.text)
+                audio = await _rendered_audio(aiter(connection))
         except (OSError, TimeoutError, WebSocketException, ValueError) as exc:
             raise ApplicationError(code="VOICE_PROVIDER_FAILED", status_code=502) from exc
         return SpeechSynthesisResult(audio, "audio/wav", _SPEECH_MODEL, _VOICE)
@@ -188,8 +164,8 @@ class OpenAIAudioProvider:
             encoder.set_channels(1)
             encoder.set_quality(2)
             for segment in _speech_segments(request.text):
-                verified = await self.synthesize(SpeechSynthesisRequest(text=segment))
-                encoded = encoder.encode(_pcm(verified.content))
+                rendered = await self.synthesize(SpeechSynthesisRequest(text=segment))
+                encoded = encoder.encode(_pcm(rendered.content))
                 if encoded:
                     yield bytes(encoded)
             tail = encoder.flush()

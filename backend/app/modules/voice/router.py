@@ -107,7 +107,19 @@ async def speak_assistant_message(
     farmer_id: FarmerId,
     service: Service,
     limiter: Annotated[PaidOperationRateLimiter, Depends(get_paid_operation_rate_limiter)],
-) -> StreamingResponse:
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> Response:
+    headers = {"Cache-Control": "private, no-store", "X-AI-Generated-Voice": "true"}
+    if settings.voice_audio_backend == "openai":
+        # The provider verifies the entire clip before any bytes can be released.
+        async with limiter.request(farmer_id, "speech"):
+            verified = await service.speech(farmer_id, chat_id, message_id)
+        return Response(
+            content=verified.content,
+            media_type=verified.media_type,
+            headers={**headers, "X-Voice-Model": verified.model},
+        )
+
     result = await service.speech_stream(farmer_id, chat_id, message_id)
 
     async def audio() -> AsyncIterator[bytes]:
@@ -118,9 +130,5 @@ async def speak_assistant_message(
     return StreamingResponse(
         content=audio(),
         media_type=result.media_type,
-        headers={
-            "Cache-Control": "private, no-store",
-            "X-AI-Generated-Voice": "true",
-            "X-Voice-Model": result.model,
-        },
+        headers={**headers, "X-Voice-Model": result.model},
     )

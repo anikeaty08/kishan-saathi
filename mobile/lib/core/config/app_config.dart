@@ -78,11 +78,9 @@ class AppConfig {
     if (mapUri == null || mapUri.scheme.toLowerCase() != 'https') {
       throw StateError('Production map tiles must use HTTPS.');
     }
-    if (mapUri.host.toLowerCase() == 'tile.openstreetmap.org') {
-      throw StateError(
-        'Production must use an approved map tile provider, not the public '
-        'OpenStreetMap tile endpoint.',
-      );
+    if (mapUri.host.toLowerCase() == 'tile.openstreetmap.org' &&
+        Uri.decodeComponent(mapUri.path) != '/{z}/{x}/{y}.png') {
+      throw StateError('OpenStreetMap tiles must use the official tile URL.');
     }
   }
 }

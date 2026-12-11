@@ -51,10 +51,10 @@ void main() {
       throwsStateError,
     );
     expect(
-      () => productionConfig(
+      productionConfig(
         mapTileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      ).validateForStartup(),
-      throwsStateError,
+      ).validateForStartup,
+      returnsNormally,
     );
   });
 
@@ -70,22 +70,18 @@ void main() {
   });
 
   test('the shipped production build configuration starts', () {
-    // Mirrors the values .github/workflows/mobile-apk.yml compiles into the APK;
-    // the default public OpenStreetMap tiles are refused in production.
+    // Mirrors the values .github/workflows/mobile-apk.yml compiles into the APK.
     final shipped = AppConfig(
-      apiBaseUri: Uri.parse('https://d2t5fm7pfujqgb.cloudfront.net'),
+      apiBaseUri: Uri.parse('https://d4k1fp9kmenij.cloudfront.net'),
       awsRegion: 'ap-southeast-2',
       environment: 'production',
-      mapTileUrlTemplate:
-          'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-      mapTileAttribution: 'OpenStreetMap contributors, CARTO',
+      mapTileUrlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      mapTileAttribution: 'OpenStreetMap contributors',
     );
     expect(shipped.validateForStartup, returnsNormally);
     expect(
-      () => AppConfig(
-        apiBaseUri: Uri.parse('https://d2t5fm7pfujqgb.cloudfront.net'),
-        awsRegion: 'ap-southeast-2',
-        environment: 'production',
+      () => productionConfig(
+        mapTileUrl: 'https://tile.openstreetmap.org/wrong/{z}/{x}/{y}.png',
       ).validateForStartup(),
       throwsStateError,
     );

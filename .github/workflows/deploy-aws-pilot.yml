@@ -63,6 +63,7 @@ jobs:
                 del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,
                     .registeredAt,.registeredBy,.deregisteredAt)
                 | (.containerDefinitions[] | select(.name=="saathi-api") | .image) = $image
+                | (.containerDefinitions[] | select(.name=="saathi-api") | .environment) |= ((. // [] | map(select(.name != "REALTIME_VOICE_ALL_FARMERS"))) + [{"name":"REALTIME_VOICE_ALL_FARMERS","value":"true"}])
               ' > pilot-task.json
           ARN=$(aws ecs register-task-definition --cli-input-json file://pilot-task.json \
             --query taskDefinition.taskDefinitionArn --output text)

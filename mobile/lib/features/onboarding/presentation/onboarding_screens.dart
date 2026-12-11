@@ -13,6 +13,15 @@ import '../../../core/ui/app_ui.dart';
 import '../../shared/presentation/app_controller.dart';
 import 'auth_visuals.dart';
 
+bool _validNewPassword(String? value) {
+  final password = value ?? '';
+  return password.length >= 12 &&
+      RegExp(r'[A-Z]').hasMatch(password) &&
+      RegExp(r'[a-z]').hasMatch(password) &&
+      RegExp(r'[0-9]').hasMatch(password) &&
+      RegExp(r'[^A-Za-z0-9\s]').hasMatch(password);
+}
+
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
@@ -526,8 +535,13 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
               ),
             ),
-            validator: (value) =>
-                (value?.length ?? 0) < 8 ? 'Use at least 8 characters.' : null,
+            validator: (value) => _createAccount
+                ? (_validNewPassword(value)
+                      ? null
+                      : context.tr('passwordRequirements'))
+                : ((value?.isNotEmpty ?? false)
+                      ? null
+                      : context.tr('passwordRequired')),
           ),
           if (!_createAccount)
             Align(
@@ -898,9 +912,9 @@ class _PasswordRecoverySheetState extends State<_PasswordRecoverySheet> {
                       ),
                     ),
                   ),
-                  validator: (value) => (value?.length ?? 0) < 8
-                      ? 'Use at least 8 characters.'
-                      : null,
+                  validator: (value) => _validNewPassword(value)
+                      ? null
+                      : context.tr('passwordRequirements'),
                 ),
               ],
               const SizedBox(height: 20),

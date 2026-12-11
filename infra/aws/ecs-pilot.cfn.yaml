@@ -308,6 +308,7 @@ Resources:
             - {Name: AUTH_RATE_LIMIT_HMAC_KEY, ValueFrom: !Ref AuthRateSecret}
             - {Name: OPENAI_API_KEY, ValueFrom: !Sub '${ProviderSecrets}:openai::'}
             - {Name: REALTIME_VOICE_API_KEY, ValueFrom: !Sub '${ProviderSecrets}:openai::'}
+            - {Name: REALTIME_VOICE_ALL_FARMERS, Value: 'true'}
             - {Name: REALTIME_VOICE_PILOT_FARMERS, ValueFrom: !Sub '${ProviderSecrets}:pilot_farmers::'}
             - {Name: MEM0_API_KEY, ValueFrom: !Sub '${ProviderSecrets}:mem0::'}
             - {Name: OPENWEATHER_API_KEY, ValueFrom: !Sub '${ProviderSecrets}:openweather::'}

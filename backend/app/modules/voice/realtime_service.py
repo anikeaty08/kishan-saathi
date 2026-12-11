@@ -31,6 +31,7 @@ CALL_DURATION = timedelta(minutes=10)
 _INTERRUPTED = {
     "hi": "वॉइस जवाब बीच में रुक गया।",
     "kn": "ಧ್ವನಿ ಉತ್ತರ ಮಧ್ಯದಲ್ಲೇ ನಿಂತಿತು.",
+    "ta": "குரல் பதில் இடையில் நிறுத்தப்பட்டது.",
 }
 _SOCIAL_TURNS = frozenset(
     {
@@ -50,9 +51,12 @@ _SOCIAL_TURNS = frozenset(
         "ನಮಸ್ತೆ",
         "ಹೇಗಿದ್ದೀರಾ",
         "ಧನ್ಯವಾದಗಳು",
+        "வணக்கம்",
+        "நன்றி",
+        "எப்படி இருக்கிறீர்கள்",
     }
 )
-_LANGUAGE_NAMES = {"hi": "Hindi", "kn": "Kannada", "en": "English"}
+_LANGUAGE_NAMES = {"hi": "Hindi", "kn": "Kannada", "ta": "Tamil", "en": "English"}
 
 
 class RealtimeOffer(BaseModel):
@@ -124,9 +128,10 @@ class RealtimeVoiceService:
         self._reaper: asyncio.Task[None] | None = None
 
     def enabled(self, farmer_id: UUID) -> bool:
-        return farmer_id in self._settings.realtime_voice_pilot_farmers and bool(
-            self._settings.realtime_voice_api_key.get_secret_value().strip()
+        invited = self._settings.realtime_voice_all_farmers or (
+            farmer_id in self._settings.realtime_voice_pilot_farmers
         )
+        return invited and bool(self._settings.realtime_voice_api_key.get_secret_value().strip())
 
     async def start(self, farmer_id: UUID, chat_id: UUID, offer: str) -> RealtimeAnswer:
         if not self.enabled(farmer_id):

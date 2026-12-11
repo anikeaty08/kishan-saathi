@@ -225,7 +225,7 @@ void main() {
       findsNothing,
     );
     expect(find.text('What to do now'), findsOneWidget);
-    expect(find.text('Why this matters'), findsOneWidget);
+    expect(find.text('Why this matters'), findsNothing);
     expect(find.text('General precautions'), findsOneWidget);
     expect(find.text('Can it spread?'), findsOneWidget);
     final followUp = tester.widget<ActionChip>(

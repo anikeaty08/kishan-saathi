@@ -276,7 +276,7 @@ async def test_realtime_routes_turns_and_releases_the_owned_call(tmp_path: Path)
             database_url="postgresql+asyncpg://unused:unused@localhost:5432/unused",
             leaf_inference_backend="disabled",
             realtime_voice_api_key=SecretStr("fake-key"),
-            realtime_voice_pilot_farmers=frozenset({FARMER, other_farmer}),
+            realtime_voice_all_farmers=True,
         ),
         database=SqliteDatabase(sessions),
         llm_provider=CapturingLLM(),

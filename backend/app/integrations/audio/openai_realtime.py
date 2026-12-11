@@ -41,12 +41,15 @@ class OpenAIRealtime:
 
     async def create(self, offer: str, language: str) -> tuple[str, str]:
         transcription: dict[str, object] = {"model": "gpt-live-transcribe"}
-        if language in {"hi", "kn"}:
+        if len(language) == 2 and language != "en":
             transcription["languages"] = [language, "en"]
         session = {
             "type": "realtime",
             "model": MODEL,
-            "instructions": "You are Saathi. Keep replies brief. Never give farming advice.",
+            "instructions": (
+                f"You are Saathi. Speak in the farmer's selected language ({language}). "
+                "Keep replies brief. Never give farming advice directly."
+            ),
             "tools": [],
             "audio": {
                 "input": {
@@ -58,7 +61,7 @@ class OpenAIRealtime:
                         "interrupt_response": True,
                     },
                 },
-                "output": {"voice": "marin"},
+                "output": {"voice": "marin", "speed": 1.2},
             },
         }
         result = await self._http.post(

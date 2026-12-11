@@ -1,6 +1,6 @@
 """Authenticated request-based speech endpoints for Saathi chat."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from typing import Annotated, cast
 from uuid import UUID
 
@@ -107,28 +107,31 @@ async def speak_assistant_message(
     farmer_id: FarmerId,
     service: Service,
     limiter: Annotated[PaidOperationRateLimiter, Depends(get_paid_operation_rate_limiter)],
-    settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> Response:
     headers = {"Cache-Control": "private, no-store", "X-AI-Generated-Voice": "true"}
-    if settings.voice_audio_backend == "openai":
-        # The provider verifies the entire clip before any bytes can be released.
-        async with limiter.request(farmer_id, "speech"):
-            verified = await service.speech(farmer_id, chat_id, message_id)
-        return Response(
-            content=verified.content,
-            media_type=verified.media_type,
-            headers={**headers, "X-Voice-Model": verified.model},
-        )
-
     result = await service.speech_stream(farmer_id, chat_id, message_id)
 
-    async def audio() -> AsyncIterator[bytes]:
+    async def audio() -> AsyncGenerator[bytes]:
         async with limiter.request(farmer_id, "speech"):
             async for chunk in result.content:
                 yield chunk
 
+    stream = audio()
+    try:
+        first = await anext(stream)
+    except StopAsyncIteration as exc:
+        raise ApplicationError(code="VOICE_AUDIO_EMPTY", status_code=502) from exc
+
+    async def prefetched_audio() -> AsyncIterator[bytes]:
+        try:
+            yield first
+            async for chunk in stream:
+                yield chunk
+        finally:
+            await stream.aclose()
+
     return StreamingResponse(
-        content=audio(),
+        content=prefetched_audio(),
         media_type=result.media_type,
         headers={**headers, "X-Voice-Model": result.model},
     )

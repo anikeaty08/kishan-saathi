@@ -10,6 +10,7 @@ import wave
 from collections.abc import AsyncIterator
 
 import httpx
+import lameenc
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
@@ -28,6 +29,41 @@ _SPEECH_MODEL = "gpt-realtime-2.1-mini"
 _VOICE = "marin"
 _PCM_SAMPLE_RATE = 24000
 _MAX_PCM_BYTES = _PCM_SAMPLE_RATE * 2 * 180
+_SPEECH_SEGMENT_CHARACTERS = 260
+
+
+def _speech_segments(text: str) -> list[str]:
+    """Keep each verified render short enough to start playback promptly."""
+    words = text.split()
+    segments: list[str] = []
+    current = ""
+    for word in words:
+        while len(word) > _SPEECH_SEGMENT_CHARACTERS:
+            if current:
+                segments.append(current)
+                current = ""
+            segments.append(word[:_SPEECH_SEGMENT_CHARACTERS])
+            word = word[_SPEECH_SEGMENT_CHARACTERS:]
+        candidate = f"{current} {word}" if current else word
+        if len(candidate) > _SPEECH_SEGMENT_CHARACTERS:
+            segments.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        segments.append(current)
+    return segments
+
+
+def _pcm(wav: bytes) -> bytes:
+    with wave.open(io.BytesIO(wav), "rb") as reader:
+        if (
+            reader.getnchannels() != 1
+            or reader.getsampwidth() != 2
+            or reader.getframerate() != _PCM_SAMPLE_RATE
+        ):
+            raise ApplicationError(code="VOICE_RENDER_NOT_VERIFIED", status_code=502)
+        return reader.readframes(reader.getnframes())
 
 
 def _spoken_text(text: str) -> str:
@@ -146,10 +182,21 @@ class OpenAIAudioProvider:
 
     async def synthesize_stream(self, request: SpeechSynthesisRequest) -> SpeechSynthesisStream:
         async def content() -> AsyncIterator[bytes]:
-            audio = await self.synthesize(request)
-            yield audio.content
+            encoder = lameenc.Encoder()
+            encoder.set_bit_rate(64)
+            encoder.set_in_sample_rate(_PCM_SAMPLE_RATE)
+            encoder.set_channels(1)
+            encoder.set_quality(2)
+            for segment in _speech_segments(request.text):
+                verified = await self.synthesize(SpeechSynthesisRequest(text=segment))
+                encoded = encoder.encode(_pcm(verified.content))
+                if encoded:
+                    yield encoded
+            tail = encoder.flush()
+            if tail:
+                yield tail
 
-        return SpeechSynthesisStream(content(), "audio/wav", _SPEECH_MODEL, _VOICE)
+        return SpeechSynthesisStream(content(), "audio/mpeg", _SPEECH_MODEL, _VOICE)
 
     async def close(self) -> None:
         await self._http.aclose()

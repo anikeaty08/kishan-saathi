@@ -1,4 +1,9 @@
 {
+  "passwordRequired": "Enter your password.",
+  "passwordRequirements": "Use 12 or more characters with uppercase, lowercase, a number, and a symbol.",
+  "talkLive": "Talk live with Saathi",
+  "dictateMessage": "Dictate into message",
+  "voiceTranscriptAdded": "Words added to the message. Tap Send to ask Saathi.",
   "@@locale": "bn",
   "appName": "KrishiSathi",
   "tagline": "প্রতিটি মাঠে সিদ্ধান্ত নেওয়া সহজ",

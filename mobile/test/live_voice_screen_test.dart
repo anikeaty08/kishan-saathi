@@ -13,6 +13,44 @@ import 'package:provider/provider.dart';
 import 'support/test_controller.dart';
 
 void main() {
+  testWidgets('hands-free voice shows call instructions and controls', (
+    tester,
+  ) async {
+    final app = await createTestController();
+    addTearDown(app.dispose);
+    app.chats = [
+      const ChatThreadModel(
+        id: 'chat-voice',
+        title: 'Test',
+        scope: 'general',
+        messages: [],
+      ),
+    ];
+    final session = _HandsFreeSession();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppController>.value(
+        value: app,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          localizationsDelegates: const [AppStrings.delegate],
+          supportedLocales: AppStrings.supportedLocales,
+          home: LiveVoiceScreen(chatId: 'chat-voice', session: session),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tap Start, then speak naturally.'), findsOneWidget);
+    expect(find.textContaining('Stop & send'), findsNothing);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('live-voice-primary')),
+    );
+    await tester.tap(find.byKey(const ValueKey('live-voice-primary')));
+    await tester.pump();
+    expect(find.text('Listening'), findsOneWidget);
+    expect(find.text('Mute'), findsOneWidget);
+    expect(find.textContaining('Stop & send'), findsNothing);
+  });
+
   for (final viewport in [
     (
       name: 'compact Android with large text',
@@ -85,6 +123,35 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+}
+
+class _HandsFreeSession extends VoiceSession {
+  @override
+  bool get handsFree => true;
+  @override
+  LiveVoiceSessionState state = LiveVoiceSessionState.ready;
+  @override
+  String? farmerCaption;
+  @override
+  String? assistantCaption;
+  @override
+  Future<void> startListening() async {
+    state = LiveVoiceSessionState.listening;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> finishFarmerTurn([List<ChatMessageModel>? messages]) async {}
+  @override
+  Future<void> stopSaathiAndListen() async {}
+  @override
+  Future<void> retry() async {}
+  @override
+  Future<void> pause() async {}
+  @override
+  Future<void> end() async {}
+  @override
+  void acceptMessages(List<ChatMessageModel> messages) {}
 }
 
 class _ScreenFakeVoice extends ChangeNotifier implements VoiceTurnIO {

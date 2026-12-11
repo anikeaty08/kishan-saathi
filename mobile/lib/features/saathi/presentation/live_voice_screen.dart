@@ -16,7 +16,7 @@ class LiveVoiceScreen extends StatefulWidget {
   const LiveVoiceScreen({super.key, required this.chatId, this.session});
 
   final String chatId;
-  final LiveVoiceSessionController? session;
+  final VoiceSession? session;
 
   @override
   State<LiveVoiceScreen> createState() => _LiveVoiceScreenState();
@@ -200,6 +200,7 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen>
                               _VoiceCaptions(
                                 farmer: _session.farmerCaption,
                                 assistant: _session.assistantCaption,
+                                handsFree: _session.handsFree,
                               ),
                               const Spacer(),
                               _VoiceControls(
@@ -363,16 +364,23 @@ class _VoiceOrbState extends State<_VoiceOrb>
 }
 
 class _VoiceCaptions extends StatelessWidget {
-  const _VoiceCaptions({required this.farmer, required this.assistant});
+  const _VoiceCaptions({
+    required this.farmer,
+    required this.assistant,
+    required this.handsFree,
+  });
 
   final String? farmer;
   final String? assistant;
+  final bool handsFree;
 
   @override
   Widget build(BuildContext context) {
     if (farmer == null && assistant == null) {
       return Text(
-        'Tap Start, speak naturally, then tap Stop & send.',
+        handsFree
+            ? 'Tap Start, then speak naturally.'
+            : 'Tap Start, speak naturally, then tap Stop & send.',
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodyLarge,
       );

@@ -2,6 +2,9 @@ import base64
 from collections.abc import AsyncIterator
 
 import pytest
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
+from fastapi.testclient import TestClient
 
 from app.core.errors import ApplicationError
 from app.integrations.audio.openai_realtime import RealtimeEvent
@@ -54,13 +57,31 @@ async def test_long_speech_streams_verified_segments_without_waiting_for_full_re
         chunks = stream.content
         first = await anext(chunks)
         assert first
+        assert type(first) is bytes
         assert len(provider.requests) == 1
         remaining = [chunk async for chunk in chunks]
         assert remaining
+        assert all(type(chunk) is bytes for chunk in remaining)
         assert len(provider.requests) > 1
         assert " ".join(provider.requests) == text
     finally:
         await provider.close()
+
+
+def test_encoded_speech_can_be_streamed_in_an_http_response() -> None:
+    app = FastAPI()
+    provider = FakeRenderingProvider()
+
+    @app.get("/speech")
+    async def speech() -> StreamingResponse:
+        stream = await provider.synthesize_stream(SpeechSynthesisRequest(text="Hello there."))
+        return StreamingResponse(stream.content, media_type=stream.media_type)
+
+    with TestClient(app) as client:
+        response = client.get("/speech")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert len(response.content) > 1000
 
 
 def test_speech_segments_preserve_tamil_text_and_quantities() -> None:

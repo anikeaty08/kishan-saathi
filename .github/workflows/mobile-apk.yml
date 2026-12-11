@@ -21,12 +21,18 @@ on:
         description: "Also compile the iOS app (unsigned; uses macOS runner minutes)"
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      api_base_url:
+        description: Backend HTTPS URL for a caller-provided deployment target
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 env:
-  API_BASE_URL: ${{ vars.API_BASE_URL || 'https://d2t5fm7pfujqgb.cloudfront.net' }}
+  API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || 'https://d2t5fm7pfujqgb.cloudfront.net' }}
 
 jobs:
   android:

@@ -6,15 +6,10 @@ name: Deploy backend to AWS
 # task definition is the source of truth for env vars and secrets; this workflow
 # only swaps the image. The container runs Alembic itself on start
 # (RUN_MIGRATIONS_ON_START=1) because RDS is not reachable from the runner.
+# This legacy account is deployed manually. Main merges must not roll it.
 # Requires AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY in GitHub secrets.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - "infra/aws/**"
-      - ".github/workflows/deploy-aws.yml"
   workflow_dispatch: {}
 
 permissions:

@@ -21,7 +21,8 @@ App Runner is **denied** by the AWS organization's service control policy for ac
   `LEAF_MODEL_S3_URI=s3://kishan-saathi-storage/models/leaf/<run>`; the container
   downloads the checkpoint at start. Use `bedrock_claude` / `claude` to go back to
   Claude vision.
-- `.github/workflows/deploy-aws.yml` swaps only the image in the live task definition.
+- The manually dispatched `.github/workflows/deploy-aws.yml` workflow swaps only the image
+  in the live task definition. Merges to `main` leave this account untouched.
 
 Train a checkpoint with `training/train_leaf_classifier.py` (official PlantWild v1
 split; the run deployed on 2026-10-11 scored 76.1% top-1 / 96.0% top-5 / 0.728

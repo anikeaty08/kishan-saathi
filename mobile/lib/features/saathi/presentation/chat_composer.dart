@@ -104,19 +104,11 @@ class ChatComposer extends StatelessWidget {
                           ),
                         )
                       else ...[
-                        if (voiceState == VoiceComposerState.idle)
-                          IconButton(
-                            key: const ValueKey('chat-live-voice-button'),
-                            tooltip: context.tr('voiceConversationWithSaathi'),
-                            onPressed: onLiveVoice,
-                            color: AppColors.forest,
-                            icon: const Icon(LucideIcons.audioLines),
-                          ),
                         IconButton(
                           key: const ValueKey('chat-voice-button'),
                           tooltip: voiceState == VoiceComposerState.recording
                               ? context.tr('voiceStop')
-                              : context.tr('voiceStart'),
+                              : context.tr('dictateMessage'),
                           onPressed: onVoice,
                           color: voiceState == VoiceComposerState.recording
                               ? AppColors.amber
@@ -137,6 +129,16 @@ class ChatComposer extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (voiceState == VoiceComposerState.idle)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton.icon(
+                        key: const ValueKey('chat-live-voice-button'),
+                        onPressed: onLiveVoice,
+                        icon: const Icon(LucideIcons.phoneCall, size: 17),
+                        label: Text(context.tr('talkLive')),
+                      ),
+                    ),
                 ],
               ),
             ),

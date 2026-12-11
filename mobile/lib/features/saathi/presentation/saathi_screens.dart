@@ -94,6 +94,12 @@ class _SaathiScreenState extends State<SaathiScreen> {
                               avatar: Icon(filter.$3, size: 15),
                               label: Text(filter.$2),
                               selected: _scope == filter.$1,
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerLow,
+                              selectedColor: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
                               onSelected: (_) =>
                                   setState(() => _scope = filter.$1),
                             ),
@@ -543,6 +549,17 @@ class _NewChatScreenState extends State<NewChatScreen> {
               ),
               const SizedBox(height: 22),
               SegmentedButton<String>(
+                style: SegmentedButton.styleFrom(
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerLow,
+                  selectedBackgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer,
+                  selectedForegroundColor: Theme.of(context)
+                      .colorScheme
+                      .onPrimaryContainer,
+                ),
                 segments: [
                   ButtonSegment(
                     value: 'general',
@@ -586,6 +603,8 @@ class _NewChatScreenState extends State<NewChatScreen> {
                           _scope == 'scan' ? 'leafCheck' : '${_scope}Scope',
                         ),
                       }),
+                      fillColor: Theme.of(context).colorScheme.primaryContainer
+                          .withValues(alpha: 0.38),
                     ),
                     items: contextItems
                         .map(
@@ -607,6 +626,8 @@ class _NewChatScreenState extends State<NewChatScreen> {
                 decoration: InputDecoration(
                   labelText: context.tr('askHint'),
                   alignLabelWithHint: true,
+                  fillColor: Theme.of(context).colorScheme.primaryContainer
+                      .withValues(alpha: 0.38),
                 ),
               ),
               const SizedBox(height: 20),
@@ -878,7 +899,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         ..text = composed
         ..selection = TextSelection.collapsed(offset: composed.length);
       _messageFocus.requestFocus();
-      showAppSnackBar(context, context.tr('voiceTranscriptReady'));
+      showAppSnackBar(context, context.tr('voiceTranscriptAdded'));
     } on ApiException catch (error) {
       if (mounted) showAppSnackBar(context, context.localizedError(error));
     } catch (_) {
@@ -2217,16 +2238,6 @@ class _AssistantResponse extends StatelessWidget {
               _CautionSection(
                 title: context.tr('retakePhotos'),
                 values: advice.instructions,
-              ),
-            ],
-            if (reply.details != null ||
-                reply.explanationPoints.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              _CollapsibleSection(
-                title: context.tr('whyThisMatters'),
-                icon: LucideIcons.circleHelp,
-                text: reply.details,
-                values: reply.explanationPoints,
               ),
             ],
             if (reply.generalPrecautions.isNotEmpty) ...[

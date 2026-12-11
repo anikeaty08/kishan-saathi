@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     voice_transcriptions_per_minute: int = Field(default=6, ge=1, le=60)
     voice_speech_requests_per_minute: int = Field(default=12, ge=1, le=120)
     realtime_voice_api_key: SecretStr = SecretStr("")
+    realtime_voice_all_farmers: bool = False
     realtime_voice_pilot_farmers: frozenset[UUID] = frozenset()
     voice_audio_backend: Literal["elevenlabs", "openai"] = "elevenlabs"
     progression_requests_per_minute: int = Field(default=4, ge=1, le=60)

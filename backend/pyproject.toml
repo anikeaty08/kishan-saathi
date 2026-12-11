@@ -11,6 +11,7 @@ dependencies = [
     "email-validator>=2.2,<3",
     "fastapi>=0.116,<1",
     "httpx>=0.28,<1",
+    "lameenc>=1.9,<2",
     "pillow>=11.3,<13",
     "pydantic>=2.11,<3",
     "pydantic-settings>=2.10,<3",
@@ -58,4 +59,5 @@ testpaths = ["tests"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
+mypy_path = ["stubs"]
 plugins = ["pydantic.mypy"]

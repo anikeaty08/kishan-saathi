@@ -66,8 +66,8 @@ jobs:
             "AWS_REGION": "ap-southeast-2",
             "APP_ENV": "production",
             "ENABLE_PREVIEW_MODE": false,
-            "MAP_TILE_URL_TEMPLATE": "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
-            "MAP_TILE_ATTRIBUTION": "OpenStreetMap contributors, CARTO"
+            "MAP_TILE_URL_TEMPLATE": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "MAP_TILE_ATTRIBUTION": "OpenStreetMap contributors"
           }
           EOF
 
@@ -138,8 +138,8 @@ jobs:
             "AWS_REGION": "ap-southeast-2",
             "APP_ENV": "production",
             "ENABLE_PREVIEW_MODE": false,
-            "MAP_TILE_URL_TEMPLATE": "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
-            "MAP_TILE_ATTRIBUTION": "OpenStreetMap contributors, CARTO"
+            "MAP_TILE_URL_TEMPLATE": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "MAP_TILE_ATTRIBUTION": "OpenStreetMap contributors"
           }
           EOF
 

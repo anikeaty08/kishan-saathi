@@ -44,6 +44,7 @@ Resources:
     DeletionPolicy: RetainExceptOnCreate
     Properties:
       UserPoolName: !Ref AWS::StackName
+      UserPoolTier: ESSENTIALS
       UsernameAttributes: [email]
       AutoVerifiedAttributes: [email]
       Policies:
@@ -61,7 +62,7 @@ Resources:
       GenerateSecret: false
       PreventUserExistenceErrors: ENABLED
       ExplicitAuthFlows:
-        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_USER_AUTH
         - ALLOW_REFRESH_TOKEN_AUTH
 
   ProviderSecrets:

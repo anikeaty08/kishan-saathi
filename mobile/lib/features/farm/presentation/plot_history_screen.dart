@@ -29,14 +29,18 @@ class _PlotHistoryScreenState extends State<PlotHistoryScreen> {
   bool _loadingMore = false;
   bool _hasMore = false;
   ApiException? _error;
+  int _requestGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load(reset: true));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load(reset: true);
+    });
   }
 
   Future<void> _load({required bool reset}) async {
+    final generation = ++_requestGeneration;
     if (reset) {
       setState(() {
         _loading = true;
@@ -65,16 +69,25 @@ class _PlotHistoryScreenState extends State<PlotHistoryScreen> {
         limit: _pageSize,
         offset: reset ? 0 : _items.length,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _requestGeneration) return;
       setState(() {
         if (reset) _items.clear();
         _items.addAll(page.items);
         _hasMore = page.hasMore;
       });
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted && generation == _requestGeneration) {
+        setState(() => _error = error);
+      }
+    } catch (_) {
+      if (mounted && generation == _requestGeneration) {
+        setState(() => _error = const ApiException(
+          code: 'INVALID_RESPONSE',
+          message: 'Could not load plot history. Please try again.',
+        ));
+      }
     } finally {
-      if (mounted) {
+      if (mounted && generation == _requestGeneration) {
         setState(() {
           _loading = false;
           _loadingMore = false;

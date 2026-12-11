@@ -68,7 +68,7 @@ Resources:
     Type: AWS::SecretsManager::Secret
     Properties:
       Name: !Sub '${AWS::StackName}/providers'
-      SecretString: '{"openai":"","mem0":"","tavily":"","openweather":"","elevenlabs":"","elevenlabs_voice":"","pilot_farmers":"[]"}'
+      SecretString: '{"openai":"","mem0":"","tavily":"","openweather":"","pilot_farmers":"[]"}'
   AuthRateSecret:
     Type: AWS::SecretsManager::Secret
     Properties:
@@ -300,6 +300,8 @@ Resources:
             - {Name: S3_PREFIX, Value: uploads}
             - {Name: OPENAI_MODEL, Value: gpt-5.6-luna}
             - {Name: LEAF_INFERENCE_BACKEND, Value: bedrock_claude}
+            - {Name: VOICE_AUDIO_BACKEND, Value: openai}
+            - {Name: VOICE_MAX_SPEECH_CHARACTERS, Value: '3800'}
           Secrets:
             - {Name: DATABASE_PASSWORD, ValueFrom: !Sub '${Database.MasterUserSecret.SecretArn}:password::'}
             - {Name: AUTH_RATE_LIMIT_HMAC_KEY, ValueFrom: !Ref AuthRateSecret}
@@ -309,8 +311,6 @@ Resources:
             - {Name: MEM0_API_KEY, ValueFrom: !Sub '${ProviderSecrets}:mem0::'}
             - {Name: OPENWEATHER_API_KEY, ValueFrom: !Sub '${ProviderSecrets}:openweather::'}
             - {Name: TAVILY_API_KEY, ValueFrom: !Sub '${ProviderSecrets}:tavily::'}
-            - {Name: ELEVENLABS_API_KEY, ValueFrom: !Sub '${ProviderSecrets}:elevenlabs::'}
-            - {Name: ELEVENLABS_VOICE_ID, ValueFrom: !Sub '${ProviderSecrets}:elevenlabs_voice::'}
   Service:
     Type: AWS::ECS::Service
     DependsOn: OriginRule

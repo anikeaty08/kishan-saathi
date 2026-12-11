@@ -23,12 +23,10 @@ Realtime voice changes.
 
 Populate the `kishan-saathi-pilot/providers` Secrets Manager JSON object
 using the AWS console or a secure local script. The expected keys are
-`openai`, `mem0`, `tavily`, `openweather`, `elevenlabs`,
-`elevenlabs_voice` and `pilot_farmers`. Keep `pilot_farmers` as a
+`openai`, `mem0`, `tavily`, `openweather` and `pilot_farmers`. Keep `pilot_farmers` as a
 JSON-encoded string containing the enrolled local farmer UUIDs, for example
 `"[]"` for no enrollment. The OpenAI project key serves typed chat, vision and
-Realtime. The ElevenLabs fields are needed for speech synthesis of reviewed
-farm answers and for the older record-and-send voice flow.
+Realtime, voice-note transcription, and verified speech rendering.
 
 ECS reads the secret at task start. After rotating provider keys or changing
 enrollment, redeploy the pilot service. RDS manages its own password.

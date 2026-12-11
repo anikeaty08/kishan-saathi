@@ -19,6 +19,7 @@ from app.modules.reports import models as report_models  # noqa: F401
 from app.modules.storage_cleanup import models as storage_cleanup_models  # noqa: F401
 from app.modules.usage import models as usage_models  # noqa: F401
 from app.modules.users import models as user_models  # noqa: F401
+from app.modules.voice import realtime_model  # noqa: F401
 from app.modules.weather import models as weather_models  # noqa: F401
 
 config = context.config

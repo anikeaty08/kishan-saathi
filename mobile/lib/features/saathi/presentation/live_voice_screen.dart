@@ -8,7 +8,9 @@ import '../../../core/models/app_models.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../shared/presentation/app_controller.dart';
+import '../data/realtime_voice_repository.dart';
 import 'live_voice_session_controller.dart';
+import 'realtime_voice_session_controller.dart';
 
 class LiveVoiceScreen extends StatefulWidget {
   const LiveVoiceScreen({super.key, required this.chatId, this.session});
@@ -23,7 +25,8 @@ class LiveVoiceScreen extends StatefulWidget {
 class _LiveVoiceScreenState extends State<LiveVoiceScreen>
     with WidgetsBindingObserver {
   late final AppController _app;
-  late final LiveVoiceSessionController _session;
+  late VoiceSession _session;
+  Future<void>? _pilotLookup;
 
   @override
   void initState() {
@@ -39,12 +42,37 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen>
           messages: () => _chat?.messages ?? const [],
         );
     _session.addListener(_refresh);
+    if (widget.session == null) _pilotLookup = _enableRealtimeIfInvited();
     WidgetsBinding.instance.addObserver(this);
     _app.addListener(_handleChatUpdate);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _handleChatUpdate();
     });
+  }
+
+  Future<void> _enableRealtimeIfInvited() async {
+    final repository = RealtimeVoiceRepository(_app.apiClient);
+    try {
+      if (!await repository.isEnabled().timeout(const Duration(seconds: 3)) ||
+          !mounted ||
+          _session.state != LiveVoiceSessionState.ready) {
+        return;
+      }
+    } catch (_) {
+      return;
+    }
+    _session
+      ..removeListener(_refresh)
+      ..dispose();
+    _session = RealtimeVoiceSessionController(
+      chatId: widget.chatId,
+      repository: repository,
+      loadSpeech: _app.loadAssistantSpeech,
+      refreshChat: _app.loadChat,
+      messages: () => _chat?.messages ?? const [],
+    )..addListener(_refresh);
+    _refresh();
   }
 
   @override
@@ -87,6 +115,8 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen>
   }
 
   Future<void> _primaryAction() async {
+    await _pilotLookup;
+    if (!mounted) return;
     switch (_session.state) {
       case LiveVoiceSessionState.ready:
         await _session.startListening();
@@ -201,8 +231,10 @@ class _LiveVoiceScreenState extends State<LiveVoiceScreen>
                               const Spacer(),
                               _VoiceControls(
                                 state: _session.state,
+                                handsFree: _session.handsFree,
+                                muted: _session.muted,
                                 onPrimary: _primaryAction,
-                                onPause: () => unawaited(_session.pause()),
+                                onPause: () => unawaited(_session.toggleMute()),
                                 onEnd: _endAndClose,
                               ),
                               const SizedBox(height: 12),
@@ -433,18 +465,27 @@ class _Caption extends StatelessWidget {
 class _VoiceControls extends StatelessWidget {
   const _VoiceControls({
     required this.state,
+    required this.handsFree,
+    required this.muted,
     required this.onPrimary,
     required this.onPause,
     required this.onEnd,
   });
 
   final LiveVoiceSessionState state;
+  final bool handsFree;
+  final bool muted;
   final VoidCallback onPrimary;
   final VoidCallback onPause;
   final VoidCallback onEnd;
 
   @override
   Widget build(BuildContext context) {
+    final active =
+        state == LiveVoiceSessionState.listening ||
+        state == LiveVoiceSessionState.speaking ||
+        state == LiveVoiceSessionState.transcribing ||
+        state == LiveVoiceSessionState.waiting;
     final busy = switch (state) {
       LiveVoiceSessionState.starting ||
       LiveVoiceSessionState.transcribing ||
@@ -478,23 +519,28 @@ class _VoiceControls extends StatelessWidget {
           color: AppColors.danger,
           onTap: onEnd,
         ),
-        if (state == LiveVoiceSessionState.listening ||
-            state == LiveVoiceSessionState.speaking)
+        if (handsFree
+            ? active
+            : (state == LiveVoiceSessionState.listening ||
+                  state == LiveVoiceSessionState.speaking))
           _RoundControl(
             key: const ValueKey('live-voice-pause'),
-            label: context.tr('pause'),
-            icon: LucideIcons.micOff,
+            label: handsFree
+                ? (muted ? 'Unmute' : 'Mute')
+                : context.tr('pause'),
+            icon: muted ? LucideIcons.mic : LucideIcons.micOff,
             color: AppColors.soil,
             onTap: onPause,
           ),
-        _RoundControl(
-          key: const ValueKey('live-voice-primary'),
-          label: label,
-          icon: icon,
-          color: AppColors.forest,
-          busy: busy,
-          onTap: busy ? null : onPrimary,
-        ),
+        if (!handsFree || !active)
+          _RoundControl(
+            key: const ValueKey('live-voice-primary'),
+            label: label,
+            icon: icon,
+            color: AppColors.forest,
+            busy: busy,
+            onTap: busy ? null : onPrimary,
+          ),
       ],
     );
   }
@@ -556,20 +602,25 @@ String _stateTitle(LiveVoiceSessionState state) => switch (state) {
   LiveVoiceSessionState.ended => 'Conversation ended',
 };
 
-String _stateDescription(LiveVoiceSessionController session) =>
-    switch (session.state) {
-      LiveVoiceSessionState.ready =>
-        'Speak in the language that feels natural to you.',
-      LiveVoiceSessionState.starting => 'Keep this screen open for a moment.',
-      LiveVoiceSessionState.listening =>
-        'Tap Stop & send when you have finished speaking.',
-      LiveVoiceSessionState.transcribing =>
-        'Your audio is being converted to text securely.',
-      LiveVoiceSessionState.waiting =>
-        'Your existing chat, scan and field context are being used.',
-      LiveVoiceSessionState.speaking =>
-        'You can stop Saathi and continue with your next question.',
-      LiveVoiceSessionState.error =>
-        'Check your connection and microphone, then try again.',
-      LiveVoiceSessionState.ended => 'Your transcript remains in this chat.',
-    };
+String _stateDescription(VoiceSession session) => switch (session.state) {
+  LiveVoiceSessionState.ready =>
+    'Speak in the language that feels natural to you.',
+  LiveVoiceSessionState.starting => 'Keep this screen open for a moment.',
+  LiveVoiceSessionState.listening =>
+    session.handsFree
+        ? (session.muted
+              ? 'Your microphone is muted.'
+              : 'Speak when you’re ready.')
+        : 'Tap Stop & send when you have finished speaking.',
+  LiveVoiceSessionState.transcribing =>
+    'Your audio is being converted to text securely.',
+  LiveVoiceSessionState.waiting =>
+    'Your existing chat, scan and field context are being used.',
+  LiveVoiceSessionState.speaking =>
+    session.handsFree
+        ? 'Start speaking to interrupt Saathi.'
+        : 'You can stop Saathi and continue with your next question.',
+  LiveVoiceSessionState.error =>
+    'Check your microphone and connection, or end the call to keep typing.',
+  LiveVoiceSessionState.ended => 'Your transcript remains in this chat.',
+};

@@ -136,9 +136,10 @@ class RealtimeVoiceService:
     async def start(self, farmer_id: UUID, chat_id: UUID, offer: str) -> RealtimeAnswer:
         if not self.enabled(farmer_id):
             raise ApplicationError(code="REALTIME_VOICE_UNAVAILABLE", status_code=404)
-        if not any(line.startswith("m=audio ") for line in offer.splitlines()) or any(
-            line.startswith("m=video ") for line in offer.splitlines()
-        ):
+        has_audio = any(line.startswith("m=audio ") for line in offer.splitlines())
+        has_video = any(line.startswith("m=video ") for line in offer.splitlines())
+        if not has_audio or has_video:
+            logger.warning("voice.invalid_offer_media", has_audio=has_audio, has_video=has_video)
             raise ApplicationError(code="REALTIME_VOICE_SDP_INVALID", status_code=422)
         call_id = uuid4()
         expires_at = datetime.now(UTC) + CALL_DURATION
